@@ -103,7 +103,27 @@ export class BoardView {
   }
 
   _bindBoardPointers() {
+    const cleanupDrag = () => {
+      if (!this._drag) return;
+      const oldIdx = this._drag.fromIdx;
+      this._drag = null;
+      this.ghostEl.style.display = 'none';
+      this._clearTargetHighlights();
+      this._cellEls[oldIdx]?.classList.remove('dragging');
+    };
+
+    this.boardEl.addEventListener('dblclick', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+    }, { passive: false });
+
+    this.boardEl.addEventListener('touchstart', (e) => {
+      if (e.touches.length > 1) e.preventDefault();
+    }, { passive: false });
+
     this.boardEl.addEventListener('pointerdown', (e) => {
+      if (!e.isPrimary) return;
+      cleanupDrag();
       const cell = e.target.closest('.board-cell');
       if (!cell) return;
       this._touchActivity();
@@ -115,7 +135,7 @@ export class BoardView {
         this._syncSelectionHighlight();
         return;
       }
-      this.boardEl.setPointerCapture(e.pointerId);
+      try { this.boardEl.setPointerCapture(e.pointerId); } catch {}
       const movable = !p.cobweb && !p.ice && !p.bubble;
       this._drag = {
         fromIdx: idx,
@@ -153,10 +173,7 @@ export class BoardView {
     const finishDrag = (e) => {
       const d = this._drag;
       if (!d || d.pointerId !== e.pointerId) return;
-      this._drag = null;
-      this.ghostEl.style.display = 'none';
-      this._clearTargetHighlights();
-      this._cellEls[d.fromIdx]?.classList.remove('dragging');
+      cleanupDrag();
 
       if (d.active) {
         const targetIdx = this._cellIndexFromPoint(e.clientX, e.clientY);
@@ -169,7 +186,10 @@ export class BoardView {
     };
 
     this.boardEl.addEventListener('pointerup', finishDrag);
-    this.boardEl.addEventListener('pointercancel', finishDrag);
+    this.boardEl.addEventListener('pointercancel', cleanupDrag);
+    this.boardEl.addEventListener('lostpointercapture', cleanupDrag);
+    window.addEventListener('pointercancel', cleanupDrag);
+    window.addEventListener('blur', cleanupDrag);
   }
 
   _cellIndexFromPoint(clientX, clientY) {

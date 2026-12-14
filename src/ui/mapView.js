@@ -21,18 +21,19 @@ export class MapView {
     this.previewSpotId = null;
     this.previewStyle = 'blue';
 
-    // 摄像机平移与缩放状态
+    // 摄像机平移与缩放状态（杜绝 iOS 双击残留 pointer 导致缩小/锁死）
     this.scale = 1.25;
     this.tx = 0;
     this.ty = 0;
     this._dragging = false;
     this._dragMoved = false;
+    this._activePointerId = null;
     this._startX = 0;
     this._startY = 0;
     this._startTx = 0;
     this._startTy = 0;
+    this._pinching = false;
     this._pinchDist = 0;
-    this._pointers = new Map();
 
     this._bindElements();
     this._bindGestures();
@@ -80,39 +81,37 @@ export class MapView {
 
   _bindGestures() {
     const vp = this.viewport;
+
+    const resetDrag = () => {
+      this._dragging = false;
+      this._activePointerId = null;
+    };
+
+    vp.addEventListener('dblclick', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+    }, { passive: false });
+
+    // 单指平滑拖拽（仅跟踪唯一主指针，彻底杜绝双击误触发双指缩放与锁死）
     vp.addEventListener('pointerdown', (e) => {
+      if (this._pinching) return;
       if (e.target.closest('button') || e.target.closest('.spot-pin') || e.target.closest('.world-node') || e.target.closest('.map-npc')) {
         return;
       }
-      vp.setPointerCapture(e.pointerId);
-      this._pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
-      if (this._pointers.size === 1) {
-        this._dragging = true;
-        this._dragMoved = false;
-        this._startX = e.clientX;
-        this._startY = e.clientY;
-        this._startTx = this.tx;
-        this._startTy = this.ty;
-      } else if (this._pointers.size === 2) {
-        this._dragging = false;
-        const pts = [...this._pointers.values()];
-        this._pinchDist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
-      }
+      if (!e.isPrimary) return;
+      resetDrag();
+      try { vp.setPointerCapture(e.pointerId); } catch {}
+      this._activePointerId = e.pointerId;
+      this._dragging = true;
+      this._dragMoved = false;
+      this._startX = e.clientX;
+      this._startY = e.clientY;
+      this._startTx = this.tx;
+      this._startTy = this.ty;
     });
 
     vp.addEventListener('pointermove', (e) => {
-      if (!this._pointers.has(e.pointerId)) return;
-      this._pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
-      if (this._pointers.size === 2) {
-        const pts = [...this._pointers.values()];
-        const dist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
-        if (this._pinchDist > 10) {
-          this._zoomBy(dist / this._pinchDist);
-          this._pinchDist = dist;
-        }
-        return;
-      }
-      if (!this._dragging) return;
+      if (this._pinching || !this._dragging || e.pointerId !== this._activePointerId) return;
       const dx = e.clientX - this._startX;
       const dy = e.clientY - this._startY;
       if (Math.abs(dx) > 5 || Math.abs(dy) > 5) this._dragMoved = true;
@@ -123,12 +122,50 @@ export class MapView {
     });
 
     const endPtr = (e) => {
-      this._pointers.delete(e.pointerId);
-      if (this._pointers.size < 2) this._pinchDist = 0;
-      if (this._pointers.size === 0) this._dragging = false;
+      if (e && e.pointerId !== undefined && this._activePointerId !== null && e.pointerId !== this._activePointerId) return;
+      resetDrag();
     };
     vp.addEventListener('pointerup', endPtr);
     vp.addEventListener('pointercancel', endPtr);
+    vp.addEventListener('lostpointercapture', resetDrag);
+    window.addEventListener('pointerup', resetDrag);
+    window.addEventListener('pointercancel', resetDrag);
+    window.addEventListener('blur', resetDrag);
+
+    // 真实双指捏合缩放（严格基于原生同时双触点 e.touches.length === 2，双击绝不会触发）
+    vp.addEventListener('touchstart', (e) => {
+      if (e.touches.length === 2) {
+        e.preventDefault();
+        resetDrag();
+        this._pinching = true;
+        const t0 = e.touches[0];
+        const t1 = e.touches[1];
+        this._pinchDist = Math.hypot(t0.clientX - t1.clientX, t0.clientY - t1.clientY);
+      }
+    }, { passive: false });
+
+    vp.addEventListener('touchmove', (e) => {
+      if (e.touches.length === 2 && this._pinching) {
+        e.preventDefault();
+        const t0 = e.touches[0];
+        const t1 = e.touches[1];
+        const dist = Math.hypot(t0.clientX - t1.clientX, t0.clientY - t1.clientY);
+        if (this._pinchDist > 16 && dist > 16) {
+          const ratio = Math.max(0.85, Math.min(1.18, dist / this._pinchDist));
+          this._zoomBy(ratio);
+          this._pinchDist = dist;
+        }
+      }
+    }, { passive: false });
+
+    const endTouch = (e) => {
+      if (e.touches.length < 2) {
+        this._pinching = false;
+        this._pinchDist = 0;
+      }
+    };
+    vp.addEventListener('touchend', endTouch);
+    vp.addEventListener('touchcancel', endTouch);
 
     vp.addEventListener('wheel', (e) => {
       e.preventDefault();
@@ -148,6 +185,9 @@ export class MapView {
     const vh = this.viewport.clientHeight || 720;
     const minS = this._getMinScale();
     const maxS = minS * 2.1;
+    if (!Number.isFinite(this.scale)) this.scale = minS;
+    if (!Number.isFinite(this.tx)) this.tx = 0;
+    if (!Number.isFinite(this.ty)) this.ty = 0;
     this.scale = Math.max(minS, Math.min(maxS, this.scale));
     const sw = CANVAS_W * this.scale;
     const sh = CANVAS_H * this.scale;

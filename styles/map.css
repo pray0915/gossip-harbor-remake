@@ -173,6 +173,10 @@
   background: linear-gradient(180deg, #62C2E3 0%, #3092BD 100%);
 }
 
+.map-viewport * {
+  touch-action: none;
+}
+
 .map-viewport:active {
   cursor: grabbing;
 }

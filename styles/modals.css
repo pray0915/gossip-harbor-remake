@@ -74,6 +74,8 @@
   flex: 1;
   min-height: 0;
   overflow-y: auto;
+  touch-action: pan-y;
+  -webkit-overflow-scrolling: touch;
   padding: 12px 14px 16px;
   display: flex;
   flex-direction: column;

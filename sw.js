@@ -1,4 +1,4 @@
-const CACHE_NAME = 'gh-remake-v1.0';
+const CACHE_NAME = 'gh-remake-v1.2';
 const CORE = [
   './',
   './index.html',

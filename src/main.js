@@ -44,6 +44,7 @@ class App {
       onOpenPickChest: () => this.modals.openPickChest(),
     });
 
+    this._bindAntiZoom();
     this._bindHud();
     this._bindVn();
     this._bindSplash();
@@ -162,15 +163,61 @@ class App {
     });
   }
 
+  _bindAntiZoom() {
+    // 彻底屏蔽 iOS Safari / 微信内置浏览器双击缩放、双指页面缩放与视口锁死
+    const stopZoom = (e) => { e.preventDefault(); };
+    document.addEventListener('gesturestart', stopZoom, { passive: false });
+    document.addEventListener('gesturechange', stopZoom, { passive: false });
+    document.addEventListener('gestureend', stopZoom, { passive: false });
+    document.addEventListener('dblclick', (e) => {
+      if (!e.target.closest('input, textarea')) e.preventDefault();
+    }, { passive: false });
+
+    // 仅允许 #map-viewport 内部接收双指缩放，其余区域双指触控一律拦截防整页缩放锁死
+    document.addEventListener('touchstart', (e) => {
+      if (e.touches.length > 1 && !e.target.closest('#map-viewport')) {
+        e.preventDefault();
+      }
+    }, { passive: false });
+    document.addEventListener('touchmove', (e) => {
+      if (e.touches.length > 1 && !e.target.closest('#map-viewport')) {
+        e.preventDefault();
+      }
+    }, { passive: false });
+
+    // 防止旧版 iOS WebKit 快速双击非表单区触发页面缩放（同时不阻塞按钮和棋盘连点）
+    let lastTouchEnd = 0;
+    document.addEventListener('touchend', (e) => {
+      const now = Date.now();
+      const isInteractive = e.target.closest('button, input, textarea, .board-cell, .spot-pin, .world-node, .map-npc, .deco-choice, .order-req-item, .pick-card, .storage-slot, .chain-node, .vn-box');
+      if (!isInteractive && now - lastTouchEnd <= 320) {
+        e.preventDefault();
+      }
+      lastTouchEnd = now;
+    }, { passive: false });
+
+    // 若浏览器仍发生微幅滚动偏移，立刻归零防锁死
+    if (window.visualViewport) {
+      const resetScroll = () => {
+        if (window.scrollX !== 0 || window.scrollY !== 0) window.scrollTo(0, 0);
+      };
+      window.visualViewport.addEventListener('resize', resetScroll);
+      window.visualViewport.addEventListener('scroll', resetScroll);
+    }
+  }
+
   _bindServiceWorker() {
     if ('serviceWorker' in navigator) {
-      navigator.serviceWorker.register('./sw.js').catch(() => {});
       let reloaded = false;
+      const hadCtrl = Boolean(navigator.serviceWorker.controller);
       navigator.serviceWorker.addEventListener('controllerchange', () => {
-        if (reloaded) return;
+        if (!hadCtrl || reloaded) return;
         reloaded = true;
         location.reload();
       });
+      navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).then((reg) => {
+        reg.update().catch(() => {});
+      }).catch(() => {});
     }
   }
 

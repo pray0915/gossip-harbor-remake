@@ -19,6 +19,7 @@
   padding: 2px 2px 4px;
   scrollbar-width: none;
   scroll-snap-type: x proximity;
+  touch-action: pan-x;
 }
 
 .orders-strip::-webkit-scrollbar {
@@ -301,6 +302,10 @@
   grid-template-columns: repeat(7, 1fr);
   grid-template-rows: repeat(9, 1fr);
   gap: 2px;
+  touch-action: none;
+}
+
+#merge-board * {
   touch-action: none;
 }
 
