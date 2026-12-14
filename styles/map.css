@@ -1,0 +1,676 @@
+/**
+ * 一级海湾全景世界大地图 + 二级可拖拽缩放分层实景装修地图样式
+ */
+
+#map-screen {
+  background: #2C8BB7;
+}
+
+/* ===== 顶部浮动地图导航条 ===== */
+.map-topbar {
+  position: absolute;
+  top: 8px;
+  left: 10px;
+  right: 10px;
+  z-index: 25;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  pointer-events: none;
+}
+
+.map-topbar > * {
+  pointer-events: auto;
+}
+
+.map-tier-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 34px;
+  padding: 0 10px;
+  border-radius: 17px;
+  border: 2px solid #FFF8E6;
+  background: linear-gradient(180deg, #32B3E6 0%, #157CB3 100%);
+  box-shadow: 0 3px 0 #0D547C, 0 5px 12px rgba(13, 66, 98, 0.34);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 900;
+  white-space: nowrap;
+  flex-shrink: 0;
+  cursor: pointer;
+  text-shadow: 0 1px 0 rgba(0, 0, 0, 0.28);
+}
+
+.map-tier-pill.world-active {
+  background: linear-gradient(180deg, #FFB845 0%, #E57F15 100%);
+  box-shadow: 0 3px 0 #9E5204, 0 5px 12px rgba(138, 69, 4, 0.34);
+}
+
+.map-area-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 34px;
+  padding: 0 10px;
+  border-radius: 17px;
+  background: rgba(255, 250, 238, 0.94);
+  border: 2px solid #E5C18A;
+  box-shadow: var(--shadow-pill);
+  font-size: 12px;
+  font-weight: 900;
+  color: var(--cocoa-dark);
+  white-space: nowrap;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.map-area-badge .prog-chip {
+  padding: 1.5px 6px;
+  border-radius: 99px;
+  background: #E9F9EC;
+  color: #1D8E34;
+  font-size: 10.5px;
+  font-weight: 900;
+  flex-shrink: 0;
+}
+
+.map-zoom-group {
+  display: inline-flex;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.map-zoom-btn {
+  width: 29px;
+  height: 29px;
+  border-radius: 10px;
+  border: 2px solid #FFF6E5;
+  background: rgba(74, 39, 21, 0.78);
+  color: #FFF9EE;
+  font-size: 14px;
+  font-weight: 900;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  backdrop-filter: blur(4px);
+}
+
+/* ===== 右侧极简 3 枚高清自绘图标角标 ===== */
+.map-side-tools {
+  position: absolute;
+  top: 56px;
+  right: 10px;
+  z-index: 24;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.map-side-btn {
+  position: relative;
+  width: 54px;
+  height: 56px;
+  border-radius: 16px;
+  border: 2.5px solid #FFFDF6;
+  background: linear-gradient(180deg, #FFFDF8 0%, #F7E5C4 100%);
+  box-shadow: 0 3px 0 #C59F6A, 0 6px 14px rgba(52, 27, 12, 0.25);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  cursor: pointer;
+  padding: 3px;
+}
+
+.map-side-btn:active {
+  transform: translateY(2px);
+}
+
+.map-side-btn .side-art {
+  width: 31px;
+  height: 31px;
+  object-fit: contain;
+  filter: drop-shadow(0 2px 3px rgba(52, 27, 12, 0.22));
+}
+
+.map-side-btn .lbl {
+  font-size: 10.5px;
+  font-weight: 900;
+  color: var(--cocoa-dark);
+  line-height: 1;
+}
+
+.map-side-dot {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 4px;
+  border-radius: 99px;
+  background: linear-gradient(180deg, #FF5A78 0%, #D9234B 100%);
+  border: 2px solid #FFF;
+  color: #fff;
+  font-size: 10px;
+  font-weight: 900;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* ===== 可平移缩放 2.5D 画布容器（一级与二级共享丝滑触控）===== */
+.map-viewport {
+  position: relative;
+  flex: 1;
+  width: 100%;
+  overflow: hidden;
+  cursor: grab;
+  touch-action: none;
+  background: linear-gradient(180deg, #62C2E3 0%, #3092BD 100%);
+}
+
+.map-viewport:active {
+  cursor: grabbing;
+}
+
+.map-canvas {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 960px;
+  height: 540px;
+  transform-origin: 0 0;
+  will-change: transform;
+}
+
+.map-base-img,
+.map-layer-img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  pointer-events: none;
+  display: block;
+}
+
+/* 局部翻新揭幕层：每一处翻新精准揭示该区域的实景高定美术！ */
+.map-reveal-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  transition: opacity 0.45s ease;
+}
+
+/* 顶部拖动提示微条（稳稳位于 34px 顶栏下方，零重叠） */
+.map-pan-hint {
+  position: absolute;
+  top: 48px;
+  left: 10px;
+  z-index: 22;
+  padding: 4px 10px;
+  border-radius: 99px;
+  background: rgba(45, 25, 13, 0.66);
+  color: #FFF7E4;
+  font-size: 11px;
+  font-weight: 700;
+  backdrop-filter: blur(4px);
+  pointer-events: none;
+  max-width: calc(100% - 82px);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* 一级全景地图快捷导航条 */
+#world-region-strip {
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  bottom: 92px;
+  z-index: 26;
+  display: none;
+  gap: 6px;
+  overflow-x: auto;
+  padding: 2px;
+  scrollbar-width: none;
+}
+
+#world-region-strip.show {
+  display: flex;
+}
+
+#world-region-strip::-webkit-scrollbar {
+  display: none;
+}
+
+.region-chip {
+  flex: 0 0 auto;
+  padding: 6px 11px;
+  border-radius: 99px;
+  border: 2px solid #FFFDF6;
+  background: rgba(255, 250, 238, 0.94);
+  box-shadow: 0 3px 8px rgba(34, 18, 9, 0.25);
+  font-family: var(--font-ui);
+  font-size: 11.5px;
+  font-weight: 900;
+  color: var(--cocoa-dark);
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.region-chip.active {
+  background: linear-gradient(180deg, #52E06B 0%, #22A83C 100%);
+  color: #fff;
+}
+
+.region-chip.locked {
+  background: rgba(226, 234, 240, 0.9);
+  color: #60707C;
+}
+
+/* ===== 一级地图（海湾全景世界大地图）区域地标牌（反向缩放保持 1:1 精致锐利！）===== */
+.world-node {
+  position: absolute;
+  transform: translate(-50%, -50%) scale(calc(1 / var(--map-scale, 1)));
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  cursor: pointer;
+  transition: transform 0.16s ease;
+}
+
+.world-node:hover,
+.world-node:active {
+  transform: translate(-50%, -50%) scale(calc(1.06 / var(--map-scale, 1)));
+}
+
+.world-node-card {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px 5px 7px;
+  border-radius: 16px;
+  background: linear-gradient(180deg, #FFFDF8 0%, #FCEBD0 100%);
+  border: 2px solid #FFFFFF;
+  box-shadow: 0 3px 0 #C49B63, 0 6px 16px rgba(24, 52, 74, 0.36);
+  white-space: nowrap;
+}
+
+.world-node.current .world-node-card {
+  border-color: #FFE46B;
+  box-shadow: 0 4px 0 #C97D0C, 0 0 0 4px rgba(255, 224, 102, 0.45), 0 8px 20px rgba(24, 52, 74, 0.42);
+}
+
+.world-node.locked .world-node-card {
+  background: linear-gradient(180deg, #E8EEF2 0%, #CFD9E0 100%);
+  box-shadow: 0 3px 0 #8F9CA6, 0 6px 14px rgba(0, 0, 0, 0.25);
+  opacity: 0.92;
+}
+
+.world-node-num {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: linear-gradient(180deg, #4FD968 0%, #1FA63B 100%);
+  border: 2px solid #fff;
+  color: #fff;
+  font-size: 13px;
+  font-weight: 900;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.world-node.seasonal .world-node-num {
+  background: linear-gradient(180deg, #FF6482 0%, #D4224A 100%);
+}
+
+.world-node.locked .world-node-num {
+  background: linear-gradient(180deg, #8F9CA6 0%, #64717B 100%);
+}
+
+.world-node-info {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.15;
+}
+
+.world-node-title {
+  font-size: 13px;
+  font-weight: 900;
+  color: var(--cocoa-dark);
+}
+
+.world-node-sub {
+  font-size: 10.5px;
+  font-weight: 800;
+  color: #218E39;
+}
+
+.world-node.locked .world-node-sub {
+  color: #60707C;
+}
+
+.world-node-pin {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: #FFDD4A;
+  border: 3px solid #FFF;
+  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.35);
+  animation: pinPulse 1.8s infinite;
+}
+
+@keyframes pinPulse {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.25); }
+}
+
+/* ===== 二级地图装修热点图钉 + 活体角色气泡（反向缩放保持 1:1 精致尺寸！）===== */
+.spot-pin {
+  position: absolute;
+  transform: translate(-50%, -50%) scale(calc(1 / var(--map-scale, 1)));
+  z-index: 12;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  cursor: pointer;
+}
+
+.spot-pin-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 5px 10px 5px 8px;
+  border-radius: 99px;
+  border: 2px solid #FFFFFF;
+  background: linear-gradient(180deg, #FFE15B 0%, #F29B18 100%);
+  box-shadow: 0 3px 0 #AD6104, 0 6px 14px rgba(54, 28, 12, 0.36);
+  color: #542705;
+  font-size: 12px;
+  font-weight: 900;
+  white-space: nowrap;
+  animation: spotBob 2.2s ease-in-out infinite;
+}
+
+.spot-pin.affordable .spot-pin-btn {
+  background: linear-gradient(180deg, #56E370 0%, #22AB3E 100%);
+  box-shadow: 0 4px 0 #137527, 0 0 0 4px rgba(86, 227, 112, 0.38), 0 6px 14px rgba(20, 86, 36, 0.4);
+  color: #FFFFFF;
+  text-shadow: 0 1px 0 rgba(0, 0, 0, 0.25);
+}
+
+.spot-pin.done .spot-pin-btn {
+  padding: 4px 8px;
+  background: rgba(255, 251, 240, 0.88);
+  border-color: #E6C792;
+  box-shadow: 0 2px 6px rgba(54, 28, 12, 0.22);
+  color: var(--cocoa-mid);
+  font-size: 10.5px;
+  animation: none;
+  opacity: 0.88;
+}
+
+.spot-pin.selected .spot-pin-btn {
+  transform: scale(1.12);
+  box-shadow: 0 0 0 5px rgba(255, 220, 74, 0.65), 0 4px 12px rgba(0, 0, 0, 0.35);
+}
+
+@keyframes spotBob {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-5px); }
+}
+
+.map-npc {
+  position: absolute;
+  transform: translate(-50%, -50%) scale(calc(1 / var(--map-scale, 1)));
+  z-index: 9;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  cursor: pointer;
+}
+
+.map-npc-avatar {
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  border: 3px solid #FFFDF6;
+  background: radial-gradient(circle, #FFF8E6 0%, #F5D9A8 100%);
+  box-shadow: 0 4px 12px rgba(48, 25, 11, 0.35);
+  overflow: hidden;
+  animation: npcIdle 3.2s ease-in-out infinite;
+}
+
+.map-npc-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+@keyframes npcIdle {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-3px); }
+}
+
+.map-npc-tag {
+  margin-top: -6px;
+  padding: 1px 7px;
+  border-radius: 99px;
+  background: rgba(68, 35, 16, 0.84);
+  color: #FFF7E4;
+  font-size: 10px;
+  font-weight: 800;
+}
+
+/* ===== 底部操作坞（干净清爽 2 元素 + 弹出三选一装修条）===== */
+.map-bottom-dock {
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  bottom: 12px;
+  z-index: 28;
+  display: flex;
+  align-items: flex-end;
+  gap: 10px;
+  pointer-events: none;
+}
+
+.map-bottom-dock > * {
+  pointer-events: auto;
+}
+
+.quest-card {
+  flex: 1;
+  min-width: 0;
+  height: 74px;
+  padding: 7px 10px;
+  border-radius: 20px;
+  background: linear-gradient(180deg, #FFFDF8 0%, #FAEAD0 100%);
+  border: 2.5px solid #FFFFFF;
+  box-shadow: 0 4px 0 #C49B63, 0 8px 20px rgba(42, 22, 10, 0.32);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.quest-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.quest-day {
+  font-size: 10.5px;
+  font-weight: 900;
+  color: #C76D16;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.quest-name {
+  font-size: 13.5px;
+  font-weight: 900;
+  color: var(--cocoa-dark);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.quest-cost {
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--cocoa-soft);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.play-merge-btn {
+  position: relative;
+  width: 94px;
+  height: 74px;
+  flex-shrink: 0;
+  border-radius: 22px;
+  border: 3px solid #FFFDF6;
+  background: linear-gradient(180deg, #FF7B9E 0%, #E6396A 100%);
+  box-shadow: 0 5px 0 #A51B44, 0 9px 20px rgba(165, 27, 68, 0.42);
+  color: #fff;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  cursor: pointer;
+}
+
+.play-merge-btn:active {
+  transform: translateY(3px);
+}
+
+.play-merge-btn .play-art {
+  width: 38px;
+  height: 38px;
+  object-fit: contain;
+  filter: drop-shadow(0 2px 3px rgba(120, 12, 46, 0.35));
+}
+
+.play-merge-btn .lbl {
+  font-size: 13px;
+  font-weight: 900;
+  text-shadow: 0 1.5px 0 rgba(0, 0, 0, 0.25);
+}
+
+.play-ready-badge {
+  position: absolute;
+  top: -8px;
+  right: -4px;
+  padding: 2px 8px;
+  border-radius: 99px;
+  background: linear-gradient(180deg, #52E06B 0%, #1FA63B 100%);
+  border: 2px solid #FFF;
+  color: #fff;
+  font-size: 10.5px;
+  font-weight: 900;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.28);
+  animation: pinPulse 1.5s infinite;
+}
+
+/* ===== 三选一实景风格装修浮板 ===== */
+#decorator-bar {
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  bottom: 12px;
+  z-index: 35;
+  padding: 12px;
+  border-radius: 24px;
+  background: linear-gradient(180deg, #FFFDF8 0%, #F9E9CC 100%);
+  border: 3px solid #FFFFFF;
+  box-shadow: 0 5px 0 #C49B63, 0 12px 28px rgba(42, 22, 10, 0.42);
+  display: none;
+  flex-direction: column;
+  gap: 10px;
+}
+
+#decorator-bar.show {
+  display: flex;
+}
+
+.deco-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.deco-title {
+  font-size: 14px;
+  font-weight: 900;
+  color: var(--cocoa-dark);
+}
+
+.deco-choices {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+
+.deco-choice {
+  padding: 8px 6px;
+  border-radius: 16px;
+  border: 2.5px solid #E5C89B;
+  background: #FFFDF8;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  cursor: pointer;
+  transition: transform 0.12s ease, border-color 0.12s ease;
+}
+
+.deco-choice.active {
+  border-color: #29B847;
+  background: #EEFBF0;
+  transform: translateY(-2px);
+  box-shadow: 0 3px 10px rgba(41, 184, 71, 0.25);
+}
+
+.deco-choice .sw {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 18px;
+  color: #fff;
+  box-shadow: inset 0 2px 4px rgba(255, 255, 255, 0.45);
+}
+
+.deco-choice .nm {
+  font-size: 11px;
+  font-weight: 900;
+  color: var(--cocoa-dark);
+  text-align: center;
+  line-height: 1.2;
+}
+
+.deco-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.deco-actions .gh-btn {
+  flex: 1;
+}

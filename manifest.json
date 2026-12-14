@@ -1,0 +1,17 @@
+{
+  "name": "海风浪漫餐厅 · 重制典藏版",
+  "short_name": "海风餐厅重制",
+  "description": "100% 致敬浪漫餐厅：一级全景海湾地图 + 二级可缩放实景三选一装修 + 10级母体与合箱策略二合手游",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#FFF9EE",
+  "theme_color": "#F6E5C6",
+  "icons": [
+    {
+      "src": "assets/icons/gen_coffee_10.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    }
+  ]
+}
