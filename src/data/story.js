@@ -16,11 +16,43 @@ export const CHARACTERS = {
 
 export const ORDER_CUSTOMERS = ['chenzhou', 'xiaotang', 'mingxuan', 'ahai', 'marco', 'grandma'];
 
+export const CUSTOMER_QUIPS = {
+  chenzhou: ['画完图纸正好来杯提神～', '今天的阳光真适合露台咖啡！', '有劳苏主厨啦～'],
+  xiaotang: ['姐妹快端上来，我要拍大片！', '这款甜品我能炫两大份！', '粉丝全在催我打卡啦～'],
+  mingxuan: ['让我检验一下今天的水准。', '听说你的手艺又精进了？', '配得上五星好评的滋味。'],
+  ahai:     ['刚出海回来，肚子饿扁啦！', '哈哈哈，来点硬菜解解馋！', '海风配美食最痛快！'],
+  marco:    ['Mamma Mia！好香的烘焙味！', '来份招牌，我也偷师学学！', '火候拿捏得太棒了！'],
+  grandma:  ['孩子辛苦了，慢慢做不急～', '橘子成熟了，配茶刚刚好。', '还是老店的味道最暖心。'],
+};
+
+export const DAILY_TASKS_TEMPLATE = [
+  { id: 'dt_merge',   title: '完成 20 次合成',    metric: 'merges',    target: 20,  pts: 25, rewardCoins: 35 },
+  { id: 'dt_orders',  title: '交付 3 份顾客订单', metric: 'orders',    target: 3,   pts: 30, rewardCoins: 50 },
+  { id: 'dt_energy',  title: '消耗 40 点体力',    metric: 'energy',    target: 40,  pts: 25, rewardGems: 6 },
+  { id: 'dt_renovate',title: '完成 1 次餐厅装修', metric: 'renovates', target: 1,   pts: 20, rewardEnergy: 25 },
+];
+
+export const ALBUM_MILESTONES = [
+  { count: 25,  rewardItem: 'chest_green_1', label: '25图鉴 · 绿木宝箱' },
+  { count: 45,  rewardItem: 'chest_red_1',   label: '45图鉴 · 红木宝箱' },
+  { count: 70,  rewardItem: 'chest_pick_1',  label: '70图鉴 · 母体任选盒' },
+  { count: 100, rewardItem: 'chest_red_2',   label: '100图鉴 · 2级精装红箱' },
+  { count: 135, rewardItem: 'chest_green_2', label: '135图鉴 · 2级精装绿箱' },
+  { count: 165, rewardItem: 'chest_pick_2',  label: '165图鉴 · 2级尊贵任选箱' },
+];
+
+export const PET_EPISODES = [
+  { id: 'pe1', pet: 'naigai', needAff: 1, title: '第1幕 · 吧台下的焦痕纸条', text: '奶盖用小爪子从老吧台底扒出半张被火烤焦的进货单，落款居然写着“12号码头冷库”……' },
+  { id: 'pe2', pet: 'buding', needAff: 2, title: '第2幕 · 悬崖喷泉的黄铜扣', text: '布丁在悬崖喷泉边挖出一枚刻着海锚徽记的制服袖扣！阿海船长说这属于三年前突然离职的副厨。' },
+  { id: 'pe3', pet: 'naigai', needAff: 3, title: '第3幕 · 花房里的秘制橘酱方', text: '奶盖领着苏晚在玻璃花房花盆下找到奶奶手写的《海风黄金橘酱秘方》，难怪客人们都念念不忘！' },
+  { id: 'pe4', pet: 'buding', needAff: 4, title: '第4幕 · 圣诞夜的神秘祝福卡', text: '布丁叼着一封系着红丝带的匿名贺卡跑回来：“致重新点亮潮汐湾灯火的人——你比星光更温暖。”' },
+];
+
 export const STORIES = {
   intro: [
     { speaker: 'suwan',    text: '终于回到潮汐湾了！虽然老餐厅蒙了一层灰，但只要一砖一瓦亲手翻新，一定能重现当年的海风传奇！' },
     { speaker: 'xiaotang', text: '晚晚我来撑场啦！先去后厨合成几杯拿铁和热牛角包招待客人，赚够金币就能给餐厅挑三套不同风格的高定装修！' },
-    { speaker: 'naigai',   text: '喵呜～悄悄告诉你，升级送的【红宝箱/绿宝箱】千万别急着点开，两只合成 2 级大宝箱再开，能爆出超多母体部件哟！' },
+    { speaker: 'naigai',   text: '喵呜～悄悄告诉你，宝箱全都是【1→2→3→4级】深度成长（8只1级合出1只传说大宝库！），千万别拿到1级就急着点开哟！' },
   ],
   s_a1_1: [
     { speaker: 'chenzhou', text: '拱门一换上，整条海滨街都亮起来了！我在旧门框后发现半张焦黑的订货单……看来当年那场意外没那么简单。' },
@@ -78,14 +110,14 @@ export const REDEEM_CODES = {
 
 // 每日商店货架（对标浪漫餐厅：免费每日体力箱 + 存钱罐 + 母体部件 + 加速道具）
 export const DAILY_SHOP_OFFERS = [
-  { id: 'shop_free_energy_chest', name: '每日免费体力盒', desc: '强烈建议留着合 2/3 级再开！', itemId: 'chest_energy_1', currency: 'free', price: 0, limit: 1, badge: '每日免费' },
-  { id: 'shop_piggy',             name: '粉红小猪存钱罐', desc: '点 4 次再合 2 级暴赚金币！',   itemId: 'piggy_1',        currency: 'gems', price: 25, limit: 1, badge: '经典必买' },
-  { id: 'shop_coffee_part',       name: '手冲滤杯 (咖啡Lv.2)', desc: '加速升级 10 级咖啡母体',  itemId: 'gen_coffee_2',   currency: 'coins', price: 140, limit: 3, badge: '母体部件' },
-  { id: 'shop_bakery_part',       name: '藤编餐篮 (烘焙Lv.2)', desc: '加速升级 10 级烘焙母体',  itemId: 'gen_bakery_2',   currency: 'coins', price: 140, limit: 3, badge: '母体部件' },
-  { id: 'shop_orange_part',       name: '橘子嫩芽 (橘树Lv.2)', desc: '迈向零体力自动产橘树！',  itemId: 'gen_orange_2',   currency: 'gems',  price: 18,  limit: 2, badge: '零体神树' },
-  { id: 'shop_red_chest',         name: '1级红色珍稀宝箱', desc: '凑齐两只合成 2 级大红箱！', itemId: 'chest_red_1',    currency: 'gems',  price: 38,  limit: 2, badge: '核心母体' },
-  { id: 'shop_green_chest',       name: '1级绿色补给宝箱', desc: '凑齐两只合成 2 级大绿箱！', itemId: 'chest_green_1',  currency: 'gems',  price: 32,  limit: 2, badge: '贝壳泳圈' },
-  { id: 'shop_hourglass',         name: '时光加速沙漏',     desc: '瞬间清零母体冷却或宝箱计时', itemId: 'tool_hourglass', currency: 'gems',  price: 20,  limit: 3, badge: '加速神具' },
-  { id: 'shop_scissors',          name: '黄金拆分剪刀',     desc: '拆分高阶棋子或重置母体冷却', itemId: 'tool_scissors',  currency: 'gems',  price: 45,  limit: 2, badge: '策略神具' },
-  { id: 'shop_energy_refill',     name: '满罐海风体力 (+100⚡)', desc: '立即补充 100 点体力畅快合成', itemId: null, giveEnergy: 100, currency: 'gems', price: 15, limit: 5, badge: '超值补体' },
+  { id: 'shop_free_energy_chest', name: '每日免费体力盒', desc: '共4级！坚持攒8只合4级雷神库爆300+⚡', itemId: 'chest_energy_1', currency: 'free', price: 0, limit: 1, badge: '每日免费' },
+  { id: 'shop_piggy',             name: '粉红小猪存钱罐', desc: '共4级！1级点4留1一路白嫖合大帝猪！',   itemId: 'piggy_1',        currency: 'gems', price: 30, limit: 1, badge: '经典必买' },
+  { id: 'shop_coffee_part',       name: '咖啡滤纸 (咖啡Lv.1)', desc: '稳步升级 10 级咖啡母体',            itemId: 'gen_coffee_1',   currency: 'coins', price: 95,  limit: 2, badge: '母体部件' },
+  { id: 'shop_bakery_part',       name: '面粉纸袋 (烘焙Lv.1)', desc: '稳步升级 10 级烘焙母体',            itemId: 'gen_bakery_1',   currency: 'coins', price: 95,  limit: 2, badge: '母体部件' },
+  { id: 'shop_orange_part',       name: '橘子籽 (橘树Lv.1)',   desc: '迈向零体力自动产橘树！',            itemId: 'gen_orange_1',   currency: 'gems',  price: 16,  limit: 2, badge: '零体神树' },
+  { id: 'shop_red_chest',         name: '1级红木补给盒',       desc: '稀有每日限1！囤齐合4级帝国红库',    itemId: 'chest_red_1',    currency: 'gems',  price: 68,  limit: 1, badge: '稀有限购' },
+  { id: 'shop_green_chest',       name: '1级绿木碎箱',         desc: '稀有每日限1！囤齐合4级翡翠宝库',    itemId: 'chest_green_1',  currency: 'gems',  price: 58,  limit: 1, badge: '稀有限购' },
+  { id: 'shop_hourglass',         name: '时光加速沙漏',         desc: '瞬间清零母体冷却或宝箱计时',        itemId: 'tool_hourglass', currency: 'gems',  price: 24,  limit: 2, badge: '加速神具' },
+  { id: 'shop_scissors',          name: '黄金拆分剪刀',         desc: '拆分高阶棋子或重置母体冷却',        itemId: 'tool_scissors',  currency: 'gems',  price: 55,  limit: 1, badge: '策略神具' },
+  { id: 'shop_energy_refill',     name: '满罐海风体力 (+100⚡)', desc: '立即补充 100 点体力畅快合成',       itemId: null, giveEnergy: 100, currency: 'gems', price: 15, limit: 5, badge: '超值补体' },
 ];

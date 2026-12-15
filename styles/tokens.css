@@ -585,3 +585,29 @@ html, body {
   0% { opacity: 1; transform: translate(0, 0) scale(1.1); }
   100% { opacity: 0; transform: translate(var(--dx), var(--dy)) scale(0.1); }
 }
+
+.fx-fly-coin {
+  position: absolute;
+  width: 22px;
+  height: 22px;
+  object-fit: contain;
+  transform: translate(-50%, -50%);
+  filter: drop-shadow(0 3px 5px rgba(74, 39, 21, 0.35));
+  animation: fxCoinArc 0.58s cubic-bezier(0.32, 0.08, 0.24, 1) forwards;
+}
+
+@keyframes fxCoinArc {
+  0% { opacity: 0.95; transform: translate(-50%, -50%) scale(0.75); }
+  45% { opacity: 1; transform: translate(calc(-50% + var(--tx) * 0.45), calc(-50% + var(--ty) * 0.45 - 26px)) scale(1.18); }
+  100% { opacity: 0.2; transform: translate(calc(-50% + var(--tx)), calc(-50% + var(--ty))) scale(0.7); }
+}
+
+.hud-pulse {
+  animation: hudBump 0.28s ease;
+}
+
+@keyframes hudBump {
+  0% { transform: scale(1); }
+  45% { transform: scale(1.12); }
+  100% { transform: scale(1); }
+}

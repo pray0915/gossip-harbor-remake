@@ -38,8 +38,8 @@ export async function preloadAssetPacks(onStatus) {
   if (packsReady) return blobMap.size;
   let loaded = 0;
   const [c1, c2] = await Promise.all([
-    unpackBundle('assets/portraits.pack?v=1.0', 'assets/portraits/', (n) => { loaded += n; onStatus?.(loaded); }),
-    unpackBundle('assets/icons.pack?v=1.0', 'assets/icons/', (n) => { loaded += n; onStatus?.(loaded); }),
+    unpackBundle('assets/portraits.pack?v=2.0', 'assets/portraits/', (n) => { loaded += n; onStatus?.(loaded); }),
+    unpackBundle('assets/icons.pack?v=2.0', 'assets/icons/', (n) => { loaded += n; onStatus?.(loaded); }),
   ]);
   packsReady = true;
   return c1 + c2;

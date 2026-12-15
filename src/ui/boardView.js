@@ -6,11 +6,11 @@
  */
 
 import { ITEMS, CHAINS, getNextLevelItemId } from '../data/items.js';
-import { CHARACTERS } from '../data/story.js';
+import { CHARACTERS, CUSTOMER_QUIPS } from '../data/story.js';
 import { BOARD_SIZE } from '../core/engine.js';
 import { resolveAssetUrl } from '../core/assets.js';
 import { sound } from '../core/sound.js';
-import { showToast, spawnFloatText, spawnSparkles } from './fx.js';
+import { showToast, spawnFloatText, spawnSparkles, spawnFlyingIcons } from './fx.js';
 
 function fmtMs(ms) {
   const sec = Math.max(0, Math.ceil(ms / 1000));
@@ -25,6 +25,7 @@ export class BoardView {
     this.cb = callbacks; // { onBackMap, onOpenStorage, onOpenShop, onOpenChain, onOpenPickChest }
     this.selectedIdx = -1;
     this._popIndices = new Set();
+    this._flyOrigins = new Map(); // toIdx -> { dx, dy }
     this._hintPair = null;
     this._lastInteractTs = Date.now();
 
@@ -38,6 +39,7 @@ export class BoardView {
   }
 
   _bindElements() {
+    this.guideEl = document.getElementById('board-guide-strip');
     this.ordersEl = document.getElementById('orders-strip');
     this.queueBtn = document.getElementById('btn-reward-queue');
     this.raveDotsEl = document.getElementById('rave-dots');
@@ -232,9 +234,12 @@ export class BoardView {
       this._popIndices.add(toIdx);
       spawnSparkles(cx, cy, ['#FFE15B', '#52E06B', '#FF789C', '#59C8FF'], def.level >= 5 ? 14 : 9);
       if (res.clearedCobweb) {
-        spawnFloatText(cx, cy - 12, `🕸️ 解封！${def.name}`, '#79F79A');
+        spawnFloatText(cx, cy - 12, `🕸️ 解封！${def.name}${res.isNew ? ' +1💎' : ''}`, '#79F79A');
       } else if (res.isNew) {
-        spawnFloatText(cx, cy - 12, `✨ 新解锁：${def.name}`, '#FFE15B');
+        spawnFloatText(cx, cy - 12, `✨ 新图鉴 ${def.name} +1💎`, '#FFE15B');
+      }
+      if (def.level >= 5 && def.isProduct) {
+        spawnSparkles(cx, cy, ['#FFE15B', '#FF789C', '#B17CFF', '#59C8FF'], 18);
       }
       if (res.melted?.length) {
         res.melted.forEach((m) => this._popIndices.add(m.idx));
@@ -333,7 +338,10 @@ export class BoardView {
     if (res.action === 'collect') {
       sound.coin();
       const icon = res.currencyType === 'coins' ? '🪙' : (res.currencyType === 'gems' ? '💎' : '⚡');
+      const targetId = res.currencyType === 'coins' ? 'hud-ico-coin' : (res.currencyType === 'gems' ? 'hud-ico-gem' : 'hud-ico-energy');
+      const spritePath = res.currencyType === 'coins' ? 'assets/icons/coin_1.png' : (res.currencyType === 'gems' ? 'assets/icons/gem_1.png' : 'assets/icons/energy_2.png');
       spawnFloatText(cx, cy - 10, `+${res.amount} ${icon}`, '#FFE15B');
+      spawnFlyingIcons(cx, cy, targetId, resolveAssetUrl(spritePath), 3);
       spawnSparkles(cx, cy, ['#FFE15B', '#59C8FF', '#FF789C'], 8);
       this.selectedIdx = -1;
     } else if (res.action === 'pick_chest') {
@@ -344,12 +352,12 @@ export class BoardView {
       showToast(`🔓 开始解封「${def.name}」，倒计时结束即可狂点爆奖励！`);
     } else if (res.action === 'chest_drop') {
       sound.spawn();
-      this._popIndices.add(res.toIdx);
+      this._recordFly(idx, res.toIdx);
       spawnFloatText(cx, cy - 10, `+${ITEMS[res.itemId].name}`, '#7AF79A');
       if (res.exhausted) this.selectedIdx = -1;
     } else if (res.action === 'spawn') {
       sound.spawn();
-      this._popIndices.add(res.toIdx);
+      this._recordFly(idx, res.toIdx);
       if (res.mult > 1) spawnFloatText(cx, cy - 12, `⚡×${res.mult} 暴击产出！`, '#FFE15B');
       if (res.startedCooldown) showToast(`⏳ ${def.name} 本轮已产完，进入冷却（可换用第二台或用沙漏！）`, 2400);
       if (res.exhausted) this.selectedIdx = -1;
@@ -357,13 +365,47 @@ export class BoardView {
     this.render();
   }
 
+  _recordFly(fromIdx, toIdx) {
+    const r1 = Math.floor(fromIdx / 7);
+    const c1 = fromIdx % 7;
+    const r2 = Math.floor(toIdx / 7);
+    const c2 = toIdx % 7;
+    const cellW = this._cellEls[0]?.offsetWidth || 48;
+    this._flyOrigins.set(toIdx, { dx: (c1 - c2) * cellW, dy: (r1 - r2) * cellW });
+  }
+
   _syncSelectionHighlight() {
     for (let i = 0; i < BOARD_SIZE; i++) {
       this._cellEls[i].classList.toggle('selected', i === this.selectedIdx);
+      const isMate = this.selectedIdx >= 0 && i !== this.selectedIdx && this.engine.canMerge(this.selectedIdx, i);
+      this._cellEls[i].classList.toggle('match-mate', isMate);
     }
   }
 
+  renderGuide() {
+    const s = this.engine.state;
+    if (s.tutorialDismissed || s.tutorialStep >= 4) {
+      this.guideEl.classList.add('hidden');
+      return;
+    }
+    const coinIco = `<img class="inline-ico" src="${resolveAssetUrl('assets/icons/coin_1.png')}" alt="" />`;
+    const steps = [
+      `✨ 新手引导 1/4：拖动两杯「空白咖啡杯」合并升级！（奖+10${coinIco}+5⚡）`,
+      '✨ 新手引导 2/4：点击带闪电标⚡的「Lv.5 胶囊咖啡机」产出食材！',
+      '✨ 新手引导 3/4：合出上方顾客需要的美食，点击绿色「交付」赚金币！',
+      '✨ 新手引导 4/4：点左下角「🏡 回地图」完成第一处三选一实景翻新！',
+    ];
+    this.guideEl.classList.remove('hidden');
+    this.guideEl.innerHTML = `<span>${steps[s.tutorialStep]}</span><button class="guide-skip" id="btn-guide-skip">跳过</button>`;
+    document.getElementById('btn-guide-skip')?.addEventListener('click', () => {
+      sound.tap();
+      this.engine.dismissTutorial();
+      this.renderGuide();
+    });
+  }
+
   render() {
+    this.renderGuide();
     this.renderOrders();
     this.renderRibbon();
     this.renderGrid();
@@ -373,9 +415,22 @@ export class BoardView {
 
   renderOrders() {
     const s = this.engine.state;
-    this.ordersEl.innerHTML = s.orders.map((order) => {
+    const now = Date.now();
+    // 玩家C体验优化：已就绪可交订单 & VIP/加急订单自动置顶排最左侧，绝不让玩家翻找！
+    const enriched = s.orders.map((order, idx) => ({
+      order,
+      idx,
+      check: this.engine.getOrderFulfillment(order),
+    }));
+    enriched.sort((a, b) => {
+      if (a.check.ready !== b.check.ready) return a.check.ready ? -1 : 1;
+      if (!!a.order.isAutoOrder !== !!b.order.isAutoOrder) return a.order.isAutoOrder ? -1 : 1;
+      if (!!a.order.isRush !== !!b.order.isRush) return a.order.isRush ? -1 : 1;
+      return a.idx - b.idx;
+    });
+
+    this.ordersEl.innerHTML = enriched.map(({ order, check }) => {
       const cust = CHARACTERS[order.customerId] || CHARACTERS.xiaotang;
-      const check = this.engine.getOrderFulfillment(order);
       const reqsHtml = order.items.map((itemId, k) => {
         const def = ITEMS[itemId];
         const owned = check.matchedCells[k] !== -1;
@@ -389,20 +444,34 @@ export class BoardView {
       }).join('');
 
       const coinImg = `<img class="inline-ico" src="${resolveAssetUrl('assets/icons/coin_1.png')}" alt="" />`;
+      const rushTag = order.isRush && order.expiresAt > now
+        ? `<span style="font-size:9.5px;font-weight:900;color:#D62246;background:#FFE4EA;padding:1px 5px;border-radius:6px;">⏱${fmtMs(order.expiresAt - now)}</span>`
+        : `<span style="font-size:10px;font-weight:800;color:#9A6744;">${order.isAutoOrder ? 'VIP' : `+${order.xp}XP`}</span>`;
+
       const bottomHtml = check.ready
         ? `<button class="gh-btn gh-btn-green order-serve-btn" data-serve="${order.id}">✓ 交付 +${coinImg}${order.coins}</button>`
-        : `<div class="order-reward">${coinImg} ${order.coins}</div><span style="font-size:10px;font-weight:800;color:#9A6744;">${order.isAutoOrder ? 'VIP' : `+${order.xp}XP`}</span>`;
+        : `<div class="order-reward">${coinImg} ${order.coins}</div>${rushTag}`;
 
       return `
-        <div class="order-card ${check.ready ? 'ready' : ''} ${order.isAutoOrder ? 'vip' : ''}">
+        <div class="order-card ${check.ready ? 'ready' : ''} ${order.isAutoOrder || order.isRush ? 'vip' : ''}">
           <div class="order-top">
-            <div class="order-avatar"><img src="${resolveAssetUrl(cust.portrait)}" alt="${cust.name}" /></div>
+            <div class="order-avatar" data-cust="${order.customerId}" title="${cust.name}"><img src="${resolveAssetUrl(cust.portrait)}" alt="${cust.name}" /></div>
             <div class="order-reqs">${reqsHtml}</div>
           </div>
           <div class="order-bottom">${bottomHtml}</div>
         </div>
       `;
     }).join('');
+
+    this.ordersEl.querySelectorAll('.order-avatar').forEach((av) => {
+      av.addEventListener('click', () => {
+        const cid = av.dataset.cust;
+        const ch = CHARACTERS[cid];
+        const quips = CUSTOMER_QUIPS[cid] || ['好期待这道美食！'];
+        sound.tap();
+        showToast(`${ch?.name || '客人'}：“${quips[Math.floor(Math.random() * quips.length)]}”`, 2200);
+      });
+    });
 
     this.ordersEl.querySelectorAll('[data-serve]').forEach((btn) => {
       btn.addEventListener('click', (e) => {
@@ -413,10 +482,11 @@ export class BoardView {
         if (!res.ok) return;
         sound.order();
         spawnSparkles(r.left + r.width / 2, r.top, ['#FFE15B', '#52E06B', '#FF789C'], 14);
+        spawnFlyingIcons(r.left + r.width / 2, r.top, 'hud-ico-coin', resolveAssetUrl('assets/icons/coin_1.png'), 5);
         spawnFloatText(r.left + r.width / 2, r.top, `+🪙${res.coins}`, '#FFE15B');
         if (res.raveBonus) {
           sound.chest();
-          showToast(`🔥 好评热潮爆发！免费赠送「${ITEMS[res.raveBonus].name}」到待领队列！`, 3000);
+          showToast(`🔥 智能好评热潮爆发！精准雪中送炭赠「${ITEMS[res.raveBonus].name}」！`, 3200);
         } else if (res.leveledUp?.length) {
           const lv = res.leveledUp[res.leveledUp.length - 1];
           sound.chest();
@@ -466,10 +536,10 @@ export class BoardView {
     const neededSet = new Set();
     s.orders.forEach((o) => o.items.forEach((id) => neededSet.add(id)));
 
-    // 统计可合并 1 级宝箱数量，提醒玩家“合 2 级”！
+    // 统计可合并的未满级宝箱/存钱罐数量，动态显示「↑合Lv.2/3/4」！
     const chestCounts = {};
     s.board.forEach((p) => {
-      if (p && !p.ice && !p.bubble && ITEMS[p.itemId]?.isChest && getNextLevelItemId(p.itemId)) {
+      if (p && !p.ice && !p.bubble && (ITEMS[p.itemId]?.isChest || ITEMS[p.itemId]?.isPiggy || ITEMS[p.itemId]?.isPickChest) && getNextLevelItemId(p.itemId)) {
         chestCounts[p.itemId] = (chestCounts[p.itemId] || 0) + 1;
       }
     });
@@ -483,8 +553,14 @@ export class BoardView {
       const cls = ['board-cell'];
       if ((r + c) % 2 === 1) cls.push('alt');
       if (i === this.selectedIdx) cls.push('selected');
+      if (this.selectedIdx >= 0 && i !== this.selectedIdx && this.engine.canMerge(this.selectedIdx, i)) cls.push('match-mate');
       if (p?.cobweb) cls.push('is-cobweb');
       if (p?.ice) cls.push('is-ice');
+      if (p && !p.cobweb && !p.ice && !p.bubble) {
+        const d0 = ITEMS[p.itemId];
+        if ((d0?.isChest || d0?.isPiggy || d0?.isPickChest) && d0.level === 3) cls.push('chest-tier-3');
+        if ((d0?.isChest || d0?.isPiggy || d0?.isPickChest) && d0.level >= 4) cls.push('chest-tier-4');
+      }
       if (this._hintPair && this._hintPair.includes(i)) cls.push('hint-pair');
       cell.className = cls.join(' ');
 
@@ -510,6 +586,8 @@ export class BoardView {
           if (cooling) {
             overlays += `<div class="cooldown-dim"></div><span class="badge-timer" data-timer-idx="${i}">⏳${fmtMs(p.cooldownUntil - now)}</span>`;
           } else {
+            const pct = Math.max(8, Math.min(100, Math.round((p.charges / Math.max(1, def.maxCharges)) * 100)));
+            overlays += `<div class="gen-charge-bar"><div class="gen-charge-fill" style="width:${pct}%"></div></div>`;
             overlays += `<span class="badge-gen-bolt ${def.energyCost === 0 ? 'free-orange' : ''}">${def.energyCost === 0 ? '🍊' : '⚡'}</span>`;
           }
         } else if (def.isGeneratorPart) {
@@ -517,30 +595,42 @@ export class BoardView {
         } else if (def.isDepletingGen) {
           overlays += `<span class="badge-gen-bolt">⚡</span><span class="badge-lv-pill">剩${p.charges}</span>`;
         } else if (def.isChest) {
+          overlays += `<span class="badge-lv-pill">Lv.${def.level}</span>`;
           if (p.unlockState === 'unlocking' && p.unlockUntil > now) {
             overlays += `<div class="cooldown-dim"></div><span class="badge-timer" data-timer-idx="${i}">🔓${fmtMs(p.unlockUntil - now)}</span>`;
           } else if (p.unlockState === 'open') {
             overlays += `<span class="badge-chest-open">点开×${p.charges}</span>`;
           } else if (chestCounts[p.itemId] >= 2) {
-            overlays += '<span class="badge-chest-tip">↑合2级</span>';
+            overlays += `<span class="badge-chest-tip">↑合Lv.${def.level + 1}</span>`;
           }
         } else if (def.isPiggy) {
           overlays += `<span class="badge-lv-pill">Lv.${def.level}</span><span class="badge-chest-open">剩${p.charges}</span>`;
+          if (chestCounts[p.itemId] >= 2) overlays += `<span class="badge-chest-tip">↑合Lv.${def.level + 1}</span>`;
         } else if (def.isPickChest) {
-          overlays += `<span class="badge-chest-open">${def.level === 1 ? '3选1' : '高阶3选1'}</span>`;
-        } else if (def.isProduct && neededSet.has(p.itemId)) {
-          overlays += '<span class="badge-order-need">✓</span>';
+          overlays += `<span class="badge-lv-pill">Lv.${def.level}</span><span class="badge-chest-open">选Lv.${def.pickLevel}</span>`;
+          if (chestCounts[p.itemId] >= 2) overlays += `<span class="badge-chest-tip">↑合Lv.${def.level + 1}</span>`;
+        } else if (def.isProduct) {
+          if (def.level >= (CHAINS[def.chain]?.maxLevel || 99)) {
+            overlays += '<span class="badge-max-crown">MAX</span>';
+          }
+          if (neededSet.has(p.itemId)) {
+            overlays += '<span class="badge-order-need">✓</span>';
+          }
         }
       }
 
+      const fly = this._flyOrigins.get(i);
+      const wrapCls = fly ? 'piece-wrap fly-in' : (pop ? 'piece-wrap pop-in' : 'piece-wrap');
+      const wrapStyle = fly ? `style="--fly-dx:${fly.dx}px;--fly-dy:${fly.dy}px;"` : '';
       cell.innerHTML = `
-        <div class="piece-wrap ${pop ? 'pop-in' : ''}">
+        <div class="${wrapCls}" ${wrapStyle}>
           <img class="piece-img" src="${resolveAssetUrl(def.icon)}" alt="${def.name}" draggable="false" />
           ${overlays}
         </div>
       `;
     }
     this._popIndices.clear();
+    this._flyOrigins.clear();
   }
 
   // 每秒只刷新倒计时文字，零重建、零闪烁！
@@ -574,21 +664,37 @@ export class BoardView {
     const p = this.selectedIdx >= 0 ? s.board[this.selectedIdx] : null;
 
     if (!p) {
+      const emptyLeft = this.engine.getEmptyCellCount();
       const undoHtml = s.lastSold
-        ? `<button class="insp-btn undo" id="btn-insp-undo">↩️ 撤回出售</button>`
+        ? `<button class="insp-btn undo" id="btn-insp-undo">↩️ 撤回</button>`
+        : '';
+      const lowSpaceHtml = emptyLeft <= 4
+        ? `<button class="insp-btn work" id="btn-insp-batch-work">✨ 一键收部件</button>`
+        : '';
+      const lowEnergyHtml = s.energy < s.energyMult
+        ? `<button class="insp-btn gems" id="btn-insp-buy-energy">⚡ 补体力</button>`
         : '';
       this.inspectorEl.innerHTML = `
         <div class="insp-left">
-          <div class="insp-title">🍳 7×9 海风后厨 · 拖拽同款合成升级</div>
-          <div class="insp-desc">💡 红绿宝箱两只合2级再开收益×2.5！部件可免费存「母体工坊」</div>
+          <div class="insp-title">${emptyLeft <= 4 ? `⚠️ 棋盘仅剩 ${emptyLeft} 空位！` : '🍳 7×9 海风后厨 · 拖拽同款合成升级'}</div>
+          <div class="insp-desc">${emptyLeft <= 4 ? '可一键把未激活母体部件收进免费「母体工坊」，或合成/存袋腾格！' : '💡 宝箱共 4 级（8合1传说满箱！）；新图鉴每次首发现赠 +1💎！'}</div>
         </div>
-        <div class="insp-actions">${undoHtml}</div>
+        <div class="insp-actions">${undoHtml}${lowSpaceHtml}${lowEnergyHtml}</div>
       `;
       document.getElementById('btn-insp-undo')?.addEventListener('click', () => {
         sound.tap();
         const r = this.engine.undoLastSell();
         if (!r.ok && r.message) showToast(r.message);
         this.render();
+      });
+      document.getElementById('btn-insp-batch-work')?.addEventListener('click', () => {
+        const r = this.engine.batchStoreWorkshop();
+        if (r.ok) { sound.chest(); showToast(`🔧 已一键收纳 ${r.moved} 枚母体部件进工坊！`); this.render(); }
+        else { sound.error(); showToast('棋盘上暂无可入工坊的母体部件（或工坊已满）'); }
+      });
+      document.getElementById('btn-insp-buy-energy')?.addEventListener('click', () => {
+        sound.tap();
+        this.cb.onOpenShop();
       });
       return;
     }
@@ -628,9 +734,13 @@ export class BoardView {
         : (p.bubble ? '🫧 限时合成气泡！可钻购复制或免费戳破变金币'
           : (def.mergeTip && getNextLevelItemId(p.itemId) ? `💡 ${def.mergeTip}` : def.desc)));
 
+    const titleSuffix = def.isGenerator && !p.cobweb
+      ? `（余 ${p.charges}/${def.maxCharges} 次）`
+      : `· Lv.${def.level}/${chain?.maxLevel || 1}`;
+
     this.inspectorEl.innerHTML = `
       <div class="insp-left">
-        <div class="insp-title">${def.name} · Lv.${def.level}/${chain?.maxLevel || 1}</div>
+        <div class="insp-title">${def.name} ${titleSuffix}</div>
         <div class="insp-desc">${subText}</div>
       </div>
       <div class="insp-actions">${actions.join('')}</div>
@@ -688,6 +798,11 @@ export class BoardView {
 
   renderDock() {
     const s = this.engine.state;
+    const nextTask = this.engine.getNextPriorityTask();
+    const canRenovate = nextTask && s.coins >= nextTask.spot.cost;
+    const dailyReady = this.engine.getDailyClaimableCount();
+    const dotText = canRenovate ? '✨可修' : (dailyReady > 0 ? `📋${dailyReady}` : '');
+    this.btnBackMap.innerHTML = `🏡 回地图${dotText ? `<span class="dock-dot">${dotText}</span>` : ''}`;
     this.btnWorkshop.textContent = `🔧 工坊 ${s.workshop.length}/${s.workshopSlots}`;
     this.btnBag.textContent = `🎒 储物 ${s.bag.length}/${s.bagSlots}`;
   }

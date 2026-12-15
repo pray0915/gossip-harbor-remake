@@ -54,7 +54,10 @@ export class MapView {
     this.playReadyBadge = document.getElementById('play-ready-badge');
     this.decoBar = document.getElementById('decorator-bar');
     this.shopDot = document.getElementById('map-shop-dot');
+    this.dailyDot = document.getElementById('map-daily-dot');
     this.regionStrip = document.getElementById('world-region-strip');
+    this.ambientEl = document.getElementById('map-ambient');
+    this._ambientMode = null;
 
     this.btnTier.addEventListener('click', () => {
       sound.tap();
@@ -75,6 +78,7 @@ export class MapView {
     });
 
     document.getElementById('btn-map-shop').addEventListener('click', () => { sound.tap(); this.cb.onOpenShop(); });
+    document.getElementById('btn-map-daily').addEventListener('click', () => { sound.tap(); this.cb.onOpenDaily(); });
     document.getElementById('btn-map-album').addEventListener('click', () => { sound.tap(); this.cb.onOpenAlbum(); });
     document.getElementById('btn-map-pets').addEventListener('click', () => { sound.tap(); this.cb.onOpenPets(); });
   }
@@ -252,9 +256,14 @@ export class MapView {
     const totalDone = this.engine.getTotalRenovatedCount();
     const totalAll = getTotalSpotsCount();
 
-    // 每日免费体力箱红点提醒
+    // 每日免费体力箱 & 每日委托红点提醒
     const freeClaimed = (s.shopBought['shop_free_energy_chest'] || 0) >= 1;
     this.shopDot.style.display = freeClaimed ? 'none' : 'flex';
+    const dailyReady = this.engine.getDailyClaimableCount();
+    if (this.dailyDot) {
+      this.dailyDot.style.display = dailyReady > 0 ? 'flex' : 'none';
+      this.dailyDot.textContent = String(dailyReady);
+    }
 
     // 右下角「合成」按钮上的可交付订单角标
     const readyCount = s.orders.filter((o) => this.engine.getOrderFulfillment(o).ready).length;
@@ -266,13 +275,32 @@ export class MapView {
     }
 
     if (this.mode === 'world') {
+      this._syncAmbient('petal');
       this._renderWorldPanorama(totalDone, totalAll, resetCamera);
     } else {
+      const area = getAreaById(this.areaId);
+      this._syncAmbient(area.isSeasonal ? 'snow' : 'petal');
       this._renderAreaEstate(resetCamera);
     }
 
     this._renderQuestCard();
     this._renderDecoratorBar();
+  }
+
+  _syncAmbient(kind) {
+    if (!this.ambientEl || this._ambientMode === kind) return;
+    this._ambientMode = kind;
+    let html = '';
+    const count = kind === 'snow' ? 18 : 10;
+    for (let i = 0; i < count; i++) {
+      const left = Math.round(Math.random() * 100);
+      const sz = kind === 'snow' ? (4 + Math.random() * 5) : (7 + Math.random() * 5);
+      const dur = (7 + Math.random() * 7).toFixed(1);
+      const delay = (-Math.random() * 10).toFixed(1);
+      const drift = Math.round((Math.random() - 0.5) * 70);
+      html += `<span class="amb-particle ${kind}" style="left:${left}%;width:${sz}px;height:${sz}px;animation-duration:${dur}s;animation-delay:${delay}s;--drift:${drift}px;"></span>`;
+    }
+    this.ambientEl.innerHTML = html;
   }
 
   _renderWorldPanorama(totalDone, totalAll, resetCamera) {
@@ -354,7 +382,7 @@ export class MapView {
 
     if (resetCamera) {
       const cur = getAreaById(this.areaId);
-      const cx = cur.id === 'area_1' ? 26.8 : cur.worldPos.x;
+      const cx = cur.id === 'area_1' ? 26.1 : cur.worldPos.x;
       const cy = cur.id === 'area_1' ? 54 : cur.worldPos.y;
       this._fitCameraCenter(false, cx, cy, 1.0);
     }
@@ -425,9 +453,19 @@ export class MapView {
       `;
     }).join('');
 
+    // 若正在预览三选一，在该部位上叠加金色聚光虚线选区环！
+    let previewRingHtml = '';
+    if (this.previewSpotId) {
+      const pSpot = area.spots.find((sp) => sp.id === this.previewSpotId);
+      if (pSpot) {
+        previewRingHtml = `<div class="spot-preview-ring" style="left:${pSpot.mask.cx}%;top:${pSpot.mask.cy}%;width:${pSpot.mask.rx * 1.45}%;height:${pSpot.mask.ry * 1.45}%;"></div>`;
+      }
+    }
+
     this.canvas.innerHTML = `
       <img class="map-base-img" src="${area.ruinedImage}" alt="${area.name}翻新前" draggable="false" />
       ${revealHtml}
+      ${previewRingHtml}
       ${npcsHtml}
       ${pinsHtml}
     `;

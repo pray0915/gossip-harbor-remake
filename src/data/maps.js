@@ -35,7 +35,7 @@ export const AREAS = [
       {
         id: 'a1_entrance', name: '海滨拱门廊', day: 1, cost: 35,
         pin: { x: 15, y: 55 }, mask: { cx: 14, cy: 52, rx: 19, ry: 34 },
-        reward: { xp: 20, item: 'chest_red_1' },
+        reward: { xp: 20, item: 'gen_coffee_1' },
         storyId: 's_a1_1',
         choices: [
           { style: 'blue', label: '蓝木三角梅拱门' },
@@ -46,7 +46,7 @@ export const AREAS = [
       {
         id: 'a1_bar', name: '海景咖啡吧台', day: 1, cost: 65,
         pin: { x: 35, y: 47 }, mask: { cx: 34, cy: 46, rx: 21, ry: 27 },
-        reward: { xp: 30, item: 'chest_green_1' },
+        reward: { xp: 30, item: 'chest_red_1' },
         storyId: 's_a1_2',
         choices: [
           { style: 'blue', label: '圣托里尼马赛克吧' },
@@ -57,7 +57,7 @@ export const AREAS = [
       {
         id: 'a1_floor', name: '餐厅主厅地板与餐桌', day: 2, cost: 95,
         pin: { x: 48, y: 70 }, mask: { cx: 48, cy: 70, rx: 26, ry: 24 },
-        reward: { xp: 40, item: 'chest_red_1' },
+        reward: { xp: 40, item: 'gen_bakery_2' },
         storyId: 's_a1_3',
         choices: [
           { style: 'blue', label: '蓝白花砖海风席' },
@@ -68,7 +68,7 @@ export const AREAS = [
       {
         id: 'a1_chandelier', name: '穹顶水晶吊灯', day: 2, cost: 130,
         pin: { x: 54, y: 27 }, mask: { cx: 52, cy: 26, rx: 18, ry: 20 },
-        reward: { xp: 45, item: 'chest_energy_1' },
+        reward: { xp: 45, item: 'chest_green_1' },
         storyId: 's_a1_4',
         choices: [
           { style: 'blue', label: '海蓝滴晶吊灯' },
@@ -79,7 +79,7 @@ export const AREAS = [
       {
         id: 'a1_windows', name: '三拱海景落地窗', day: 3, cost: 165,
         pin: { x: 67, y: 38 }, mask: { cx: 66, cy: 36, rx: 20, ry: 26 },
-        reward: { xp: 55, item: 'chest_green_1' },
+        reward: { xp: 55, item: 'energy_3' },
         storyId: 's_a1_5',
         choices: [
           { style: 'blue', label: '晴空轻纱海景窗' },
@@ -127,7 +127,7 @@ export const AREAS = [
       {
         id: 'a2_arch', name: '悬崖鲜花石拱门', day: 4, cost: 240,
         pin: { x: 14, y: 52 }, mask: { cx: 14, cy: 52, rx: 19, ry: 34 },
-        reward: { xp: 65, item: 'chest_red_1' }, storyId: 's_a2_1',
+        reward: { xp: 65, item: 'gen_shell_2' }, storyId: 's_a2_1',
         choices: [
           { style: 'blue', label: '蓝白拱廊花架' },
           { style: 'rose', label: '三角梅石拱门' },
@@ -147,7 +147,7 @@ export const AREAS = [
       {
         id: 'a2_pergola', name: '落日条纹遮阳廊', day: 5, cost: 340,
         pin: { x: 52, y: 42 }, mask: { cx: 52, cy: 44, rx: 22, ry: 28 },
-        reward: { xp: 85, item: 'chest_red_1' }, storyId: 's_a2_3',
+        reward: { xp: 85, item: 'gen_float_2' }, storyId: 's_a2_3',
         choices: [
           { style: 'blue', label: '天蓝条纹海风棚' },
           { style: 'rose', label: '珊瑚粉日落花棚' },
@@ -167,7 +167,7 @@ export const AREAS = [
       {
         id: 'a2_dining', name: '悬崖烛光露台席', day: 6, cost: 450,
         pin: { x: 54, y: 74 }, mask: { cx: 54, cy: 74, rx: 25, ry: 22 },
-        reward: { xp: 105, item: 'chest_green_1' }, storyId: 's_a2_5',
+        reward: { xp: 105, item: 'energy_3' }, storyId: 's_a2_5',
         choices: [
           { style: 'blue', label: '海洋藤编观景座' },
           { style: 'rose', label: '玫瑰绸带约会座' },
@@ -213,7 +213,7 @@ export const AREAS = [
       {
         id: 'a3_gate', name: '茉莉白栅花园门', day: 7, cost: 560,
         pin: { x: 14, y: 58 }, mask: { cx: 14, cy: 56, rx: 20, ry: 32 },
-        reward: { xp: 110, item: 'chest_green_1' }, storyId: 's_a3_1',
+        reward: { xp: 110, item: 'gen_orange_2' }, storyId: 's_a3_1',
         choices: [{ style: 'blue', label: '洁白茉莉花门' }, { style: 'rose', label: '粉蔷薇拱门' }, { style: 'gold', label: '香橙花环木门' }],
       },
       {
@@ -225,7 +225,7 @@ export const AREAS = [
       {
         id: 'a3_interior', name: '花房下午茶雅座', day: 8, cost: 720,
         pin: { x: 46, y: 66 }, mask: { cx: 46, cy: 66, rx: 22, ry: 24 },
-        reward: { xp: 135, item: 'chest_energy_2' }, storyId: 's_a3_3',
+        reward: { xp: 135, item: 'energy_4' }, storyId: 's_a3_3',
         choices: [{ style: 'blue', label: '清茶白瓷花座' }, { style: 'rose', label: '英式玫瑰茶席' }, { style: 'gold', label: '贵族金边茶亭' }],
       },
       {
@@ -237,7 +237,7 @@ export const AREAS = [
       {
         id: 'a3_path', name: '薰衣草卵石花径', day: 9, cost: 900,
         pin: { x: 64, y: 78 }, mask: { cx: 64, cy: 76, rx: 24, ry: 20 },
-        reward: { xp: 155, item: 'chest_red_1' }, storyId: 's_a3_5',
+        reward: { xp: 155, item: 'gem_2' }, storyId: 's_a3_5',
         choices: [{ style: 'blue', label: '海石花圃步道' }, { style: 'rose', label: '紫韵薰衣草小径' }, { style: 'gold', label: '暖灯碎金石径' }],
       },
       {
@@ -275,7 +275,7 @@ export const AREAS = [
       {
         id: 'a4_pier', name: '雪松木栈游艇码头', day: 10, cost: 1100,
         pin: { x: 18, y: 62 }, mask: { cx: 18, cy: 62, rx: 22, ry: 32 },
-        reward: { xp: 170, item: 'chest_red_1' }, storyId: 's_a4_1',
+        reward: { xp: 170, item: 'gen_seafood_2' }, storyId: 's_a4_1',
         choices: [{ style: 'blue', label: '海蓝灯柱栈道' }, { style: 'rose', label: '浪漫花灯木码头' }, { style: 'gold', label: '奢华雪松游艇泊位' }],
       },
       {
@@ -287,7 +287,7 @@ export const AREAS = [
       {
         id: 'a4_cabana', name: '海滩茅草调酒棚', day: 11, cost: 1350,
         pin: { x: 54, y: 48 }, mask: { cx: 54, cy: 48, rx: 22, ry: 28 },
-        reward: { xp: 200, item: 'piggy_2' }, storyId: 's_a4_3',
+        reward: { xp: 200, item: 'piggy_1' }, storyId: 's_a4_3',
         choices: [{ style: 'blue', label: '蓝调热带酒吧' }, { style: 'rose', label: '珊瑚海滩鸡尾酒屋' }, { style: 'gold', label: '星灯度假酒廊' }],
       },
       {
@@ -338,7 +338,7 @@ export const AREAS = [
       {
         id: 'a5_porch', name: '雪松花环迎宾廊', day: 13, cost: 120,
         pin: { x: 16, y: 56 }, mask: { cx: 16, cy: 56, rx: 20, ry: 34 },
-        reward: { xp: 50, item: 'chest_xmas_1' }, storyId: 's_a5_1',
+        reward: { xp: 50, item: 'energy_2' }, storyId: 's_a5_1',
         choices: [{ style: 'blue', label: '冰晶雪松花环' }, { style: 'rose', label: '红丝绒圣诞门廊' }, { style: 'gold', label: '暖金礼盒松枝廊' }],
       },
       {
@@ -350,7 +350,7 @@ export const AREAS = [
       {
         id: 'a5_tree', name: '星顶巨型圣诞树', day: 14, cost: 260,
         pin: { x: 52, y: 40 }, mask: { cx: 52, cy: 40, rx: 22, ry: 32 },
-        reward: { xp: 85, item: 'chest_red_1' }, storyId: 's_a5_3',
+        reward: { xp: 85, item: 'coin_3' }, storyId: 's_a5_3',
         choices: [{ style: 'blue', label: '冰蓝星辰圣诞树' }, { style: 'rose', label: '甜心粉金圣诞树' }, { style: 'gold', label: '皇家流光星顶树' }],
       },
       {
@@ -362,7 +362,7 @@ export const AREAS = [
       {
         id: 'a5_stall', name: '海湾姜饼可可市集', day: 15, cost: 420,
         pin: { x: 78, y: 50 }, mask: { cx: 78, cy: 50, rx: 22, ry: 28 },
-        reward: { xp: 120, item: 'chest_green_1' }, storyId: 's_a5_5',
+        reward: { xp: 120, item: 'gem_2' }, storyId: 's_a5_5',
         choices: [{ style: 'blue', label: '极光热红酒木摊' }, { style: 'rose', label: '甜蜜姜饼可可屋' }, { style: 'gold', label: '星光圣诞糖果坊' }],
       },
       {

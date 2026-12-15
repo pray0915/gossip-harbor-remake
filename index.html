@@ -7,10 +7,10 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <title>海风浪漫餐厅 · 重制典藏版</title>
   <link rel="manifest" href="./manifest.json" />
-  <link rel="stylesheet" href="./styles/tokens.css?v=1.2" />
-  <link rel="stylesheet" href="./styles/map.css?v=1.2" />
-  <link rel="stylesheet" href="./styles/board.css?v=1.2" />
-  <link rel="stylesheet" href="./styles/modals.css?v=1.2" />
+  <link rel="stylesheet" href="./styles/tokens.css?v=2.0" />
+  <link rel="stylesheet" href="./styles/map.css?v=2.0" />
+  <link rel="stylesheet" href="./styles/board.css?v=2.0" />
+  <link rel="stylesheet" href="./styles/modals.css?v=2.0" />
 </head>
 <body>
   <div id="app-shell">
@@ -86,6 +86,11 @@
             <img id="side-ico-shop" class="side-art" src="./assets/icons/chest_red_2.png" alt="商店" />
             <span class="lbl">商店</span>
           </button>
+          <button id="btn-map-daily" class="map-side-btn">
+            <span class="map-side-dot" id="map-daily-dot" style="display:none;">1</span>
+            <img id="side-ico-daily" class="side-art" src="./assets/icons/ui_daily_parcel.png" alt="委托" />
+            <span class="lbl">委托</span>
+          </button>
           <button id="btn-map-album" class="map-side-btn">
             <img id="side-ico-album" class="side-art" src="./assets/icons/gen_coffee_10.png" alt="图鉴" />
             <span class="lbl">图鉴</span>
@@ -99,6 +104,7 @@
         <div id="map-viewport" class="map-viewport">
           <div id="map-canvas" class="map-canvas"></div>
         </div>
+        <div id="map-ambient" class="map-ambient"></div>
 
         <div id="world-region-strip"></div>
 
@@ -116,6 +122,7 @@
 
       <!-- 视图 2：7×9 合成厨房棋盘 -->
       <section id="board-screen" class="screen-pane">
+        <div id="board-guide-strip" class="guide-strip hidden"></div>
         <div id="orders-strip" class="orders-strip"></div>
 
         <div class="board-ribbon">
@@ -174,6 +181,6 @@
     <div id="fx-layer"></div>
   </div>
 
-  <script type="module" src="./src/main.js?v=1.2"></script>
+  <script type="module" src="./src/main.js?v=2.0"></script>
 </body>
 </html>

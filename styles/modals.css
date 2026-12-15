@@ -259,6 +259,19 @@
   object-fit: contain;
 }
 
+.storage-slot .slot-merge-tag {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  padding: 1px 5px;
+  border-radius: 99px;
+  background: linear-gradient(180deg, #52E06B 0%, #1FA63B 100%);
+  border: 1.5px solid #FFF;
+  color: #FFF;
+  font-size: 8.5px;
+  font-weight: 900;
+}
+
 .storage-slot .slot-lv {
   position: absolute;
   bottom: 3px;

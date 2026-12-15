@@ -6,7 +6,7 @@
 
 import { ITEMS, CHAINS, getNextLevelItemId, getPrevLevelItemId, rollWeightedDrop } from '../data/items.js';
 import { AREAS, getAreaById, getSpotById } from '../data/maps.js';
-import { ORDER_CUSTOMERS, REDEEM_CODES, DAILY_SHOP_OFFERS } from '../data/story.js';
+import { ORDER_CUSTOMERS, REDEEM_CODES, DAILY_SHOP_OFFERS, DAILY_TASKS_TEMPLATE, ALBUM_MILESTONES } from '../data/story.js';
 import { loadSavedState, saveGameState } from './storage.js';
 
 export const BOARD_COLS = 7;
@@ -76,16 +76,16 @@ export function createInitialState() {
   put(2, 3, 'coffee_4',      { ice: true });
   put(6, 3, 'bread_4',       { ice: true });
 
-  // 中央自由活动区：开局直接配备 2 台已激活的 Lv.5 母体 + 成对起手棋子 + 1 级红/绿/体力箱
+  // 中央自由活动区：开局配备 2 台 Lv.5 母体 + 成对起手棋子 + 仅 1 只 Lv.1 体力盒（宝箱不再开局泛滥白送！）
   put(3, 2, 'gen_coffee_5');
   put(3, 4, 'gen_bakery_5');
   put(4, 2, 'coffee_1');
   put(4, 3, 'coffee_1');
   put(4, 4, 'bread_1');
   put(4, 5, 'bread_1');
-  put(5, 2, 'chest_red_1');   // 直接可以拖到 (0,3) 蛛网红箱合成 2 级尊享大红箱！！
-  put(5, 4, 'chest_green_1');
   put(5, 3, 'chest_energy_1');
+  put(5, 2, 'coin_1');
+  put(5, 4, 'energy_1');
 
   // 底部外围蛛网：藏着母体部件、小猪罐、钻石与橘子籽
   put(7, 0, 'gen_orange_1',  { cobweb: true });
@@ -116,9 +116,9 @@ export function createInitialState() {
     board,
     workshop: [],       // 母体工坊（专存 Lv.1-4 部件 & Lv.1-5 橘苗）
     workshopSlots: 8,
-    bag: [],            // 通用储物袋
-    bagSlots: 6,
-    rewardQueue: ['chest_pick_1', 'tool_hourglass'],
+    bag: [],            // 通用储物袋（初始 8 格，方便囤积 4 级宝箱！）
+    bagSlots: 8,
+    rewardQueue: ['coin_2', 'gen_coffee_1'],
     orders: [],
     raveCount: 0,       // 好评热潮连击 0..4
     ordersCompleted: 0,
@@ -138,6 +138,15 @@ export function createInitialState() {
     muted: false,
     pendingPick: null,  // { cellIdx, level, options: [...] }
     petAffection: { naigai: 1, buding: 1 },
+    petPatrolUntil: 0,
+    petPatrolPet: null,
+    dailyDate: getTodayKey(),
+    dailyStats: { merges: 0, orders: 0, energy: 0, renovates: 0 },
+    dailyClaimed: {},
+    dailyGrandClaimed: false,
+    albumMilestonesClaimed: {},
+    tutorialStep: 0,    // 0:首次合并 -> 1:母体产棋 -> 2:交付首单 -> 3:完成首处三选一翻新 -> 4+:已完成
+    tutorialDismissed: false,
   };
 
   return state;
@@ -162,7 +171,7 @@ export class GameEngine {
     if (!s.workshop) s.workshop = [];
     if (!s.workshopSlots) s.workshopSlots = 8;
     if (!s.bag) s.bag = [];
-    if (!s.bagSlots) s.bagSlots = 6;
+    if (!s.bagSlots || s.bagSlots < 8) s.bagSlots = 8;
     if (!s.rewardQueue) s.rewardQueue = [];
     if (!s.renovated) s.renovated = {};
     if (!s.areaStyle) s.areaStyle = { area_1: 'blue', area_2: 'blue', area_3: 'blue', area_4: 'blue', area_5: 'blue' };
@@ -170,11 +179,20 @@ export class GameEngine {
     if (!s.seenStories) s.seenStories = {};
     if (!s.redeemedCodes) s.redeemedCodes = {};
     if (!s.petAffection) s.petAffection = { naigai: 1, buding: 1 };
+    if (typeof s.petPatrolUntil !== 'number') s.petPatrolUntil = 0;
+    if (!s.albumMilestonesClaimed) s.albumMilestonesClaimed = {};
+    if (typeof s.tutorialStep !== 'number') s.tutorialStep = 0;
     if (![1, 2, 4].includes(s.energyMult)) s.energyMult = 1;
     const today = getTodayKey();
     if (s.shopDate !== today) {
       s.shopDate = today;
       s.shopBought = {};
+    }
+    if (s.dailyDate !== today || !s.dailyStats) {
+      s.dailyDate = today;
+      s.dailyStats = { merges: 0, orders: 0, energy: 0, renovates: 0 };
+      s.dailyClaimed = {};
+      s.dailyGrandClaimed = false;
     }
   }
 
@@ -197,25 +215,76 @@ export class GameEngine {
     const s = this.state;
     s.xp += amount;
     const leveledUp = [];
+    const partCycle = ['gen_coffee_2', 'gen_bakery_2', 'gen_shell_2', 'gen_float_2', 'gen_orange_2', 'gen_seafood_2'];
     while (s.xp >= this.xpNeededForNextLevel(s.level)) {
       s.xp -= this.xpNeededForNextLevel(s.level);
       s.level += 1;
-      // 浪漫餐厅经典奇数级送红箱、偶数级送绿箱！每 5 级额外送任选母体箱！
-      const chestReward = s.level % 5 === 0 ? 'chest_pick_1' : (s.level % 2 === 1 ? 'chest_red_1' : 'chest_green_1');
-      s.rewardQueue.push(chestReward);
+      // 克制耐玩的宝箱节奏：
+      // - 每 5 级赠 1 只 Lv.1 母体任选盒
+      // - 偶数级交替赠 1 只 Lv.1 绿箱 / 红箱（8 只合出 4 级传说宝箱需要真实长期积累！）
+      // - 奇数级赠 1 枚 Lv.2 核心母体部件 + 体力钻石，保持成长曲线平滑不泛滥
+      let rewardItem;
+      if (s.level % 5 === 0) {
+        rewardItem = 'chest_pick_1';
+      } else if (s.level % 2 === 0) {
+        rewardItem = (s.level / 2) % 2 === 1 ? 'chest_green_1' : 'chest_red_1';
+      } else {
+        rewardItem = partCycle[s.level % partCycle.length];
+      }
+      s.rewardQueue.push(rewardItem);
       s.energy += 25;
-      s.gems += 5;
-      leveledUp.push({ level: s.level, chest: chestReward });
+      s.gems += s.level % 5 === 0 ? 10 : 5;
+      leveledUp.push({ level: s.level, chest: rewardItem });
     }
     return leveledUp;
   }
 
-  discover(itemId) {
+  discover(itemId, grantGem = true) {
     if (!this.state.discovered[itemId]) {
       this.state.discovered[itemId] = true;
+      if (grantGem && ITEMS[itemId]) {
+        this.state.gems += 1;
+      }
       return true;
     }
     return false;
+  }
+
+  advanceTutorial(expectedStep) {
+    const s = this.state;
+    if (s.tutorialDismissed || s.tutorialStep !== expectedStep) return false;
+    s.tutorialStep += 1;
+    s.coins += 10;
+    s.energy += 5;
+    return true;
+  }
+
+  dismissTutorial() {
+    this.state.tutorialDismissed = true;
+    this.emit({ type: 'tutorial_dismissed' });
+  }
+
+  batchStoreWorkshop() {
+    const s = this.state;
+    let moved = 0;
+    for (let i = 0; i < BOARD_SIZE; i++) {
+      if (s.workshop.length >= s.workshopSlots) break;
+      const p = s.board[i];
+      if (!p || p.cobweb || p.ice || p.bubble) continue;
+      if (ITEMS[p.itemId]?.workshopAllowed) {
+        s.workshop.push(p);
+        s.board[i] = null;
+        moved++;
+      }
+    }
+    if (moved > 0) this.emit({ type: 'workshop_batch', moved });
+    return { ok: moved > 0, moved };
+  }
+
+  getEmptyCellCount() {
+    let n = 0;
+    for (let i = 0; i < BOARD_SIZE; i++) if (!this.state.board[i]) n++;
+    return n;
   }
 
   getTotalRenovatedCount() {
@@ -269,6 +338,14 @@ export class GameEngine {
       if (def.isChest && p.unlockState === 'unlocking' && p.unlockUntil > 0 && now >= p.unlockUntil) {
         p.unlockState = 'open';
         p.unlockUntil = 0;
+        changed = true;
+      }
+
+      // 清理过期限时加急订单
+      const beforeOrd = s.orders.length;
+      s.orders = s.orders.filter((o) => !o.expiresAt || now < o.expiresAt);
+      if (s.orders.length !== beforeOrd) {
+        this._refillOrders();
         changed = true;
       }
 
@@ -484,6 +561,7 @@ export class GameEngine {
       s.board[fromIdx] = null;
       s.board[toIdx] = createPiece(nextId);
       s.mergesTotal += 1;
+      s.dailyStats.merges = (s.dailyStats.merges || 0) + 1;
       s.lastSold = null;
       const isNew = this.discover(nextId);
       const nextDef = ITEMS[nextId];
@@ -508,6 +586,7 @@ export class GameEngine {
       }
 
       this._checkAutoOrders();
+      this.advanceTutorial(0);
       this.emit({
         type: 'merge',
         fromIdx,
@@ -644,6 +723,7 @@ export class GameEngine {
       if (cost > 0) {
         if (s.energy >= MAX_ENERGY && s.energy - cost < MAX_ENERGY) s.lastEnergyTs = now;
         s.energy -= cost;
+        s.dailyStats.energy = (s.dailyStats.energy || 0) + cost;
       }
 
       let dropId = rollWeightedDrop(def.drops);
@@ -665,6 +745,7 @@ export class GameEngine {
         startedCooldown = true;
       }
       this._checkAutoOrders();
+      this.advanceTutorial(1);
       this.emit({ type: 'spawn', fromIdx: idx, toIdx: empty, itemId: dropId, isNew, startedCooldown, mult });
       return { ok: true, action: 'spawn', toIdx: empty, itemId: dropId, isNew, startedCooldown, mult };
     }
@@ -745,7 +826,8 @@ export class GameEngine {
       return { ok: true, cost };
     }
     if (def.isChest && p.unlockState === 'unlocking' && p.unlockUntil > now) {
-      const cost = Math.max(1, def.unlockSkipGems || 2);
+      const remSec = Math.ceil((p.unlockUntil - now) / 1000);
+      const cost = Math.max(1, Math.ceil(remSec / 30));
       if (s.gems < cost) return { ok: false, reason: 'no_gems', message: `需要 ${cost}💎 立刻开启宝箱！` };
       s.gems -= cost;
       p.unlockUntil = 0;
@@ -836,8 +918,8 @@ export class GameEngine {
 
   expandBag() {
     const s = this.state;
-    if (s.bagSlots >= 18) return { ok: false, reason: 'max' };
-    const cost = 80 + (s.bagSlots - 6) * 65;
+    if (s.bagSlots >= 24) return { ok: false, reason: 'max' };
+    const cost = 80 + (s.bagSlots - 8) * 55;
     if (s.coins < cost) return { ok: false, reason: 'no_coins', message: `需要 ${cost}🪙 扩充储物格！` };
     s.coins -= cost;
     s.bagSlots += 1;
@@ -917,17 +999,25 @@ export class GameEngine {
       const reqLv = Math.max(2, Math.min(maxLv, minReq + Math.floor(Math.random() * Math.max(1, maxReq - minReq + 1))));
       const itemId = `${ch}_${reqLv}`;
       items.push(itemId);
-      totalCoins += ITEMS[itemId].orderValue;
+      // 玩家A调优：高阶订单（Lv.5+）金币回报按非线性丰厚增长，中后期装修爽快不卡死！
+      const highTierMult = reqLv >= 5 ? (1 + (reqLv - 4) * 0.16) : 1;
+      totalCoins += Math.round(ITEMS[itemId].orderValue * highTierMult);
       totalXp += reqLv * 5 + 4;
     }
+
+    // 每完成 5 单后有概率触发限时 3 分钟加急高薪单（+35% 金币 + 额外赠 1 只 Lv.1 体力盒！）
+    const isRush = s.ordersCompleted >= 4 && slotIndex === 2 && !s.orders.some((o) => o.isRush) && Math.random() < 0.35;
 
     return {
       id: `ord_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`,
       customerId: cust,
       items,
-      coins: Math.round(totalCoins * (reqCount === 2 ? 1.15 : 1)),
+      coins: Math.round(totalCoins * (reqCount === 2 ? 1.18 : 1) * (isRush ? 1.35 : 1)),
       xp: totalXp,
       isAutoOrder: false,
+      isRush,
+      expiresAt: isRush ? (Date.now() + 180000) : 0,
+      bonusItem: isRush ? 'chest_energy_1' : null,
     };
   }
 
@@ -1015,21 +1105,34 @@ export class GameEngine {
     check.matchedCells.forEach((cellIdx) => { s.board[cellIdx] = null; });
     s.coins += order.coins;
     s.ordersCompleted += 1;
+    s.dailyStats.orders = (s.dailyStats.orders || 0) + 1;
+    if (order.bonusItem) s.rewardQueue.push(order.bonusItem);
     const leveledUp = this.addXp(order.xp);
 
-    // 好评热潮连击条（每 4 单爆发 1 次高阶惊喜赠礼！）
+    // 浪漫餐厅灵魂机制「智能好评热潮」：第 4 单连击自动雪中送炭，送出你当前最需要的高阶半成品！
     s.raveCount += 1;
     let raveBonus = null;
     if (s.raveCount >= 4) {
       s.raveCount = 0;
-      const bonusPool = ['coffee_5', 'bread_5', 'chest_energy_1', 'coin_3'];
-      raveBonus = bonusPool[Math.floor(Math.random() * bonusPool.length)];
+      const otherOrders = s.orders.filter((o) => o.id !== orderId);
+      let smartItem = null;
+      for (const oo of otherOrders) {
+        const req = oo.items[0];
+        const def = ITEMS[req];
+        if (def?.isProduct) {
+          const giftLv = Math.max(2, Math.min(5, def.level - 1));
+          const candidate = `${def.chain}_${giftLv}`;
+          if (ITEMS[candidate]) { smartItem = candidate; break; }
+        }
+      }
+      raveBonus = smartItem || 'coffee_4';
       s.rewardQueue.push(raveBonus);
     }
 
     s.orders.splice(idx, 1);
     this._refillOrders();
     this._checkAutoOrders();
+    this.advanceTutorial(2);
     this.emit({ type: 'order_complete', order, leveledUp, raveBonus });
     return { ok: true, coins: order.coins, leveledUp, raveBonus };
   }
@@ -1057,6 +1160,7 @@ export class GameEngine {
     s.coins -= spot.cost;
     s.renovated[spotId] = chosenStyle;
     s.areaStyle[area.id] = chosenStyle;
+    s.dailyStats.renovates = (s.dailyStats.renovates || 0) + 1;
 
     const leveledUp = this.addXp(spot.reward?.xp || 30);
     if (spot.reward?.item) s.rewardQueue.push(spot.reward.item);
@@ -1064,6 +1168,7 @@ export class GameEngine {
     // 检查是否刚解锁新的一级地图区域
     const totalDone = this.getTotalRenovatedCount();
     const newlyUnlockedAreas = AREAS.filter((a) => a.unlockMinRenovated === totalDone);
+    this.advanceTutorial(3);
 
     this.emit({
       type: 'renovate',
@@ -1155,12 +1260,91 @@ export class GameEngine {
     return null;
   }
 
-  // ===== 萌宠互动 =====
+  // ===== 萌宠互动 & 2分钟海湾线索巡逻 =====
   petInteract(petId) {
     const s = this.state;
     s.petAffection[petId] = (s.petAffection[petId] || 1) + 1;
     s.energy += 2;
     this.emit({ type: 'pet', petId });
     return { ok: true, affection: s.petAffection[petId] };
+  }
+
+  startPetPatrol(petId, now = Date.now()) {
+    const s = this.state;
+    if (s.petPatrolUntil > now) return { ok: false, reason: 'busy' };
+    s.petPatrolPet = petId;
+    s.petPatrolUntil = now + 120000; // 2 分钟海湾巡逻
+    this.emit({ type: 'pet_patrol_start', petId });
+    return { ok: true, until: s.petPatrolUntil };
+  }
+
+  claimPetPatrol(now = Date.now()) {
+    const s = this.state;
+    if (!s.petPatrolPet || s.petPatrolUntil <= 0 || now < s.petPatrolUntil) return { ok: false };
+    const pool = ['gen_coffee_1', 'gen_bakery_1', 'gen_shell_1', 'gen_orange_1', 'coin_2', 'energy_2'];
+    const loot = pool[Math.floor(Math.random() * pool.length)];
+    s.rewardQueue.push(loot);
+    s.petAffection[s.petPatrolPet] = (s.petAffection[s.petPatrolPet] || 1) + 1;
+    s.petPatrolUntil = 0;
+    s.petPatrolPet = null;
+    this.emit({ type: 'pet_patrol_claim', loot });
+    return { ok: true, loot };
+  }
+
+  // ===== 每日委托进度 & 满百积分珍稀宝箱 =====
+  getDailyPoints() {
+    const s = this.state;
+    let pts = 0;
+    for (const t of DAILY_TASKS_TEMPLATE) {
+      if (s.dailyClaimed[t.id]) pts += t.pts;
+    }
+    return pts;
+  }
+
+  getDailyClaimableCount() {
+    const s = this.state;
+    let n = 0;
+    for (const t of DAILY_TASKS_TEMPLATE) {
+      if (!s.dailyClaimed[t.id] && (s.dailyStats[t.metric] || 0) >= t.target) n++;
+    }
+    if (!s.dailyGrandClaimed && this.getDailyPoints() >= 100) n++;
+    return n;
+  }
+
+  claimDailyTask(taskId) {
+    const s = this.state;
+    const t = DAILY_TASKS_TEMPLATE.find((x) => x.id === taskId);
+    if (!t || s.dailyClaimed[taskId]) return { ok: false };
+    if ((s.dailyStats[t.metric] || 0) < t.target) return { ok: false, reason: 'not_done' };
+    s.dailyClaimed[taskId] = true;
+    if (t.rewardCoins) s.coins += t.rewardCoins;
+    if (t.rewardGems) s.gems += t.rewardGems;
+    if (t.rewardEnergy) s.energy += t.rewardEnergy;
+    this.emit({ type: 'daily_claim', taskId });
+    return { ok: true, task: t };
+  }
+
+  claimDailyGrandChest() {
+    const s = this.state;
+    if (s.dailyGrandClaimed || this.getDailyPoints() < 100) return { ok: false };
+    s.dailyGrandClaimed = true;
+    const chest = Math.random() < 0.5 ? 'chest_red_1' : 'chest_green_1';
+    s.rewardQueue.push(chest);
+    s.gems += 8;
+    this.emit({ type: 'daily_grand', chest });
+    return { ok: true, chest };
+  }
+
+  // ===== 图鉴收集里程碑宝箱 =====
+  claimAlbumMilestone(count) {
+    const s = this.state;
+    const ms = ALBUM_MILESTONES.find((m) => m.count === count);
+    if (!ms || s.albumMilestonesClaimed[count]) return { ok: false };
+    const seen = Object.keys(s.discovered).filter((k) => !!ITEMS[k]).length;
+    if (seen < count) return { ok: false, reason: 'not_enough' };
+    s.albumMilestonesClaimed[count] = true;
+    s.rewardQueue.push(ms.rewardItem);
+    this.emit({ type: 'album_milestone', ms });
+    return { ok: true, ms };
   }
 }

@@ -51,3 +51,38 @@ export function spawnSparkles(clientX, clientY, colors = ['#FFE15B', '#52E06B', 
     setTimeout(() => dot.remove(), 680);
   }
 }
+
+export function spawnFlyingIcons(fromX, fromY, targetElId, imgSrc, count = 4) {
+  const layer = document.getElementById('fx-layer');
+  const shell = document.getElementById('app-shell');
+  const target = document.getElementById(targetElId);
+  if (!layer || !shell || !target) return;
+  const sRect = shell.getBoundingClientRect();
+  const tRect = target.getBoundingClientRect();
+  const sx = fromX - sRect.left;
+  const sy = fromY - sRect.top;
+  const tx = tRect.left + tRect.width / 2 - sRect.left;
+  const ty = tRect.top + tRect.height / 2 - sRect.top;
+
+  for (let i = 0; i < count; i++) {
+    const img = document.createElement('img');
+    img.className = 'fx-fly-coin';
+    img.src = imgSrc;
+    const jx = (Math.random() - 0.5) * 28;
+    const jy = (Math.random() - 0.5) * 18;
+    img.style.left = `${sx + jx}px`;
+    img.style.top = `${sy + jy}px`;
+    img.style.setProperty('--tx', `${tx - (sx + jx)}px`);
+    img.style.setProperty('--ty', `${ty - (sy + jy)}px`);
+    img.style.animationDelay = `${i * 55}ms`;
+    layer.appendChild(img);
+    setTimeout(() => {
+      img.remove();
+      if (i === count - 1) {
+        target.classList.remove('hud-pulse');
+        void target.offsetWidth;
+        target.classList.add('hud-pulse');
+      }
+    }, 620 + i * 55);
+  }
+}

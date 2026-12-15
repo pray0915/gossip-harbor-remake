@@ -31,6 +31,7 @@ class App {
     this.mapView = new MapView(this.engine, {
       onEnterBoard: () => this.showScreen('board'),
       onOpenShop: () => this.modals.openShop(),
+      onOpenDaily: () => this.modals.openDailyTasks(),
       onOpenAlbum: () => this.modals.openAlbum('generator'),
       onOpenPets: () => this.modals.openPets(),
       onPlayStory: (storyId) => this.playStory(storyId),
@@ -70,9 +71,13 @@ class App {
   _bindHud() {
     document.getElementById('hud-level-btn').addEventListener('click', () => {
       sound.tap();
+      if (this.engine.getDailyClaimableCount() > 0) {
+        this.modals.openDailyTasks();
+        return;
+      }
       const s = this.engine.state;
       const nextLv = s.level + 1;
-      const nextReward = nextLv % 5 === 0 ? '母体任选箱' : (nextLv % 2 === 1 ? '1级红色珍稀箱' : '1级绿色补给箱');
+      const nextReward = nextLv % 5 === 0 ? '母体任选盒' : (nextLv % 2 === 0 ? '1级红/绿补给盒' : 'Lv.2 核心母体部件');
       showToast(`⭐ 当前 Lv.${s.level}（升至 Lv.${nextLv} 赠【${nextReward}】+25⚡+5💎）`, 2800);
     });
     document.getElementById('btn-hud-energy-plus').addEventListener('click', () => { sound.tap(); this.modals.openShop(); });
@@ -146,6 +151,7 @@ class App {
     document.getElementById('hud-ico-coin').src = resolveAssetUrl('assets/icons/coin_1.png');
     document.getElementById('hud-ico-gem').src = resolveAssetUrl('assets/icons/gem_1.png');
     document.getElementById('side-ico-shop').src = resolveAssetUrl('assets/icons/chest_red_2.png');
+    document.getElementById('side-ico-daily').src = resolveAssetUrl('assets/icons/ui_daily_parcel.png');
     document.getElementById('side-ico-album').src = resolveAssetUrl('assets/icons/gen_coffee_10.png');
     document.getElementById('side-ico-pets').src = resolveAssetUrl('assets/portraits/pet_naigai.png');
     document.getElementById('play-ico-merge').src = resolveAssetUrl('assets/icons/coffee_4.png');

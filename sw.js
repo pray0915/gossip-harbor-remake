@@ -1,10 +1,10 @@
-const CACHE_NAME = 'gh-remake-v1.2';
+const CACHE_NAME = 'gh-remake-v2.0';
 const CORE = [
   './',
   './index.html',
   './manifest.json',
-  './assets/icons.pack?v=1.0',
-  './assets/portraits.pack?v=1.0',
+  './assets/icons.pack?v=2.0',
+  './assets/portraits.pack?v=2.0',
 ];
 
 self.addEventListener('install', (e) => {
